@@ -672,9 +672,11 @@ a {
 @media (min-width: 900px) {
   .bottom-nav {
     position: static;
+    left: auto;
+    transform: none;
+    width: 112px;
     grid-column: 1;
     grid-row: 1;
-    width: 112px;
     height: auto;
     flex-direction: column;
     justify-content: center;
