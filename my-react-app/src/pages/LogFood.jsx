@@ -1,0 +1,196 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Layout, { TopBar } from '../components/Layout'
+import { Logo, Empty } from '../components/ui'
+import Icon from '../components/Icon'
+import { useStore } from '../lib/store'
+import { parseMeal, sumNutrients, checkFood } from '../lib/ai'
+
+const EXAMPLES = ['200g chicken breast and 1 cup of rice', '2 eggs, oats and a banana', '1 bowl of lentils with spinach']
+
+export default function LogFood() {
+  const nav = useNavigate()
+  const store = useStore()
+  const profile = store.state.profile || {}
+  const [text, setText] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [items, setItems] = useState(null)
+  const [added, setAdded] = useState(false)
+
+  function analyze() {
+    if (!text.trim()) return
+    setLoading(true)
+    setItems(null)
+    setAdded(false)
+    setTimeout(() => {
+      setItems(parseMeal(text))
+      setLoading(false)
+    }, 900)
+  }
+
+  function addToday() {
+    if (!items?.length) return
+    store.addLogs(items)
+    setAdded(true)
+    setTimeout(() => nav('/dashboard'), 700)
+  }
+
+  const totals = items ? sumNutrients(items) : null
+
+  return (
+    <Layout>
+      <TopBar center={<Logo size={24} />} onBack={() => nav('/dashboard')} />
+      <div className="center" style={{ marginBottom: 18 }}>
+        <h1 className="h1">Log Food</h1>
+        <p className="sub" style={{ marginTop: 6 }}>Describe your meal in your own words and let AI do the rest. 🌱</p>
+      </div>
+
+      <div className="card" style={{ marginBottom: 18 }}>
+        <label className="field-label" style={{ color: 'var(--green-700)' }}>What did you eat?</label>
+        <textarea className="textarea" placeholder="e.g. 200g chicken breast and 1 cup of rice" value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
+          <button className="icon-btn" title="Voice (demo)"><Icon name="mic" size={18} /></button>
+          <button className="icon-btn" title="Scan (demo)"><Icon name="scan" size={18} /></button>
+        </div>
+        <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={analyze} disabled={!text.trim() || loading}>
+          {loading ? <><span className="spinner" /> Analyzing…</> : <><Icon name="sparkle" size={18} /> Analyze Food</>}
+        </button>
+        {!items && !loading && (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {EXAMPLES.map((ex) => (
+              <button key={ex} className="chip gray" onClick={() => setText(ex)}>{ex}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {loading && (
+        <div className="card center fade-in"><span className="spinner green" style={{ margin: '0 auto 10px' }} /><div className="sub">Breaking your meal into foods and estimating nutrients…</div></div>
+      )}
+
+      {items && items.length === 0 && (
+        <Empty emoji="🤔" title="Couldn't recognise that" text="Try common foods like chicken, rice, eggs, oats, spinach, banana, yoghurt…" />
+      )}
+
+      {items && items.length > 0 && (
+        <div className="fade-in">
+          <div className="row" style={{ marginBottom: 4 }}>
+            <Icon name="sparkle" size={17} style={{ color: 'var(--green-600)' }} />
+            <span className="section-title">Detected foods</span>
+          </div>
+          <p className="note" style={{ marginBottom: 12 }}>We found {items.length} item{items.length > 1 ? 's' : ''}</p>
+
+          <div className="gap-14">
+            {items.map((it) => <FoodCard key={it.id} item={it} profile={profile} />)}
+          </div>
+
+          {/* Totals */}
+          <div className="card soft" style={{ marginTop: 14 }}>
+            <div className="row">
+              <div className="icon-circle sm"><Icon name="chart" size={16} /></div>
+              <div style={{ flex: 1 }}>
+                <div className="h3">Total</div>
+                <div className="note">{items.length} item{items.length > 1 ? 's' : ''}</div>
+              </div>
+            </div>
+            <div className="grid-4" style={{ marginTop: 12, textAlign: 'center' }}>
+              <Tot v={Math.round(totals.calories)} l="kcal" />
+              <Tot v={round(totals.protein)} l="Protein" u="g" />
+              <Tot v={round(totals.carbs)} l="Carbs" u="g" />
+              <Tot v={round(totals.fibre)} l="Fibre" u="g" />
+            </div>
+          </div>
+
+          <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={addToday} disabled={added}>
+            {added ? <><Icon name="check" size={18} /> Added!</> : <><Icon name="check" size={18} /> Add to Today</>}
+          </button>
+        </div>
+      )}
+    </Layout>
+  )
+}
+
+function FoodCard({ item, profile }) {
+  const [open, setOpen] = useState(false)
+  const check = checkFood(item.tags, profile)
+  const macros = [
+    ['Protein', item.nutrients.protein, 'g', 'var(--green-600)'],
+    ['Carbs', item.nutrients.carbs, 'g', 'var(--orange)'],
+    ['Fat', item.nutrients.fat, 'g', 'var(--amber)'],
+    ['Fibre', item.nutrients.fibre, 'g', 'var(--green-600)'],
+  ]
+  const micros = topMicros(item.nutrients)
+  return (
+    <div className="card">
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div style={{ width: 54, height: 54, borderRadius: 14, background: 'var(--green-50)', display: 'grid', placeItems: 'center', fontSize: 28, flexShrink: 0 }}>{item.emoji}</div>
+        <div style={{ flex: 1 }}>
+          <div className="between">
+            <div>
+              <div className="h3">{item.name}</div>
+              <div className="note">{item.portion}</div>
+            </div>
+            <button className="row" onClick={() => setOpen(!open)}>
+              <div style={{ textAlign: 'right' }}>
+                <div className="h3" style={{ color: 'var(--green-800)' }}>{Math.round(item.nutrients.calories)}</div>
+                <div className="note">kcal</div>
+              </div>
+              <Icon name={open ? 'chevronDown' : 'chevron'} size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-4" style={{ marginTop: 12 }}>
+        {macros.map(([l, v, u, c]) => (
+          <div key={l} style={{ textAlign: 'center' }}>
+            <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{round(v)}{u}</div>
+            <div className="note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+              <span style={{ width: 6, height: 6, borderRadius: 999, background: c }} />{l}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+        {micros.map((m) => <span key={m.key} className="chip">{m.short}</span>)}
+      </div>
+
+      {!check.ok && (
+        <div className="disclaimer" style={{ marginTop: 10, background: 'var(--orange-soft)', borderColor: 'transparent', color: '#9a4a24' }}>
+          <Icon name="info" size={16} style={{ flexShrink: 0 }} /> Heads up: {check.conflicts.join(', ')} based on your preferences.
+        </div>
+      )}
+
+      {open && (
+        <div className="fade-in" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          <div className="grid-2 gap-6">
+            {allMicros(item.nutrients).map((m) => (
+              <div key={m.key} className="between"><span className="note">{m.label}</span><span style={{ fontWeight: 600, fontSize: 13 }}>{round(m.value)}{m.unit}</span></div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Tot({ v, l, u }) {
+  return (
+    <div>
+      <div className="h3" style={{ color: 'var(--green-800)' }}>{v}{u || ''}</div>
+      <div className="note">{l}</div>
+    </div>
+  )
+}
+
+import { NUTRIENTS } from '../data/nutrients'
+function topMicros(nutrients) {
+  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral') && nutrients[n.key] > 0)
+    .sort((a, b) => nutrients[b.key] - nutrients[a.key]).slice(0, 5)
+}
+function allMicros(nutrients) {
+  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral') && nutrients[n.key] > 0)
+    .map((n) => ({ ...n, value: nutrients[n.key] }))
+}
+function round(v) { return Math.round(v * 10) / 10 }

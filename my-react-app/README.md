@@ -1,16 +1,43 @@
-# React + Vite
+# SimpleVit 🌱
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**AI nutrition assistant** — log food in plain English, see your nutrient breakdown, and get personalised "what to eat next" recommendations that respect your diet, religion, allergies, and medical conditions.
 
-Currently, two official plugins are available:
+Hackathon MVP built with **React 19 + Vite + React Router**. All data is mocked and persisted locally in `localStorage`, so it runs fully offline with no backend.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Run it
 
-## React Compiler
+```bash
+cd my-react-app
+npm install
+npm run dev      # http://localhost:5173
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+On the sign-in screen, tap **“Explore with demo data (Priya)”** to load a sample profile + a week of meals and see every feature working.
 
-## Expanding the Oxlint configuration
+## Features
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- **Landing / auth / 4-step profile setup** (body metrics, goal, diet & religion, allergies, medical conditions)
+- **Dashboard** — calories, key nutrient tiles, water tracker, daily score ring, nutrients low/high, AI summary
+- **Log Food** — type `“200g chicken breast and 1 cup of rice”`, AI parses foods + portions and estimates 25 nutrients
+- **What to Eat Next** — recommendations scored against missing nutrients, filtered by diet/allergy/medical rules
+- **Calendar / History** — month calendar, per-day logs, weekly nutrient trends, best day, AI weekly insight
+- **Dietary & Religion / Medical Conditions** — editable preference pages with condition-aware nutrition tips
+- **Fresh-Air Break tracker** — hourly break ideas, breathing exercise, optional cigarette log (never encourages smoking)
+- **Settings** — notifications, units, reminders, privacy, medical disclaimer
+
+## How the "AI" works (mocked, deterministic)
+
+| File | Responsibility |
+|------|----------------|
+| `src/data/foods.js` | Mock nutrition DB (per-100g values + portion → grams) for ~28 common foods |
+| `src/data/nutrients.js` | 25 tracked nutrients (macros, vitamins A–K + B group, minerals) |
+| `src/data/targets.js` | Personalised daily targets (Mifflin-St Jeor calories, protein by weight/goal, medical adjustments) |
+| `src/lib/ai.js` | Natural-language meal parsing, totals, low/high analysis, summary text, diet/allergy/medical filtering, recommendation scoring |
+| `src/lib/store.jsx` | localStorage-backed app state (users, profile, food logs, water, smoking, settings) |
+
+## Data model (localStorage)
+
+`user`, `profile`, `days[YYYY-MM-DD] = { logs[], water, cigarettes, notes }`, `settings` — mirroring the
+Users / Profiles / FoodLogs / DailyNutrition / Recommendations / SmokingLog tables from the brief.
+
+> SimpleVit provides general nutrition guidance only and is not a substitute for professional medical advice.

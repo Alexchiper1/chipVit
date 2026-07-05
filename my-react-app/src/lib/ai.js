@@ -1,0 +1,425 @@
+import { FOODS, FOOD_MAP, ALIAS_INDEX } from '../data/foods'
+import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients'
+import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets'
+
+/* ============================================================
+   FOOD PARSING  — "200g chicken breast and 1 cup of rice"
+   ============================================================ */
+
+const WORD_NUM = {
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
+  half: 0.5, quarter: 0.25,
+}
+const UNIT_WORDS = ['g', 'gram', 'grams', 'kg', 'ml', 'l', 'cup', 'cups', 'bowl', 'bowls',
+  'glass', 'glasses', 'slice', 'slices', 'piece', 'pieces', 'medium', 'small', 'large',
+  'handful', 'egg', 'eggs', 'fillet', 'fillets', 'can', 'cans', 'serving', 'servings',
+  'tbsp', 'tsp', 'breast', 'steak', 'pot', 'block', 'half', 'plate']
+
+const UNIT_ALIAS = {
+  grams: 'g', gram: 'g', cups: 'cup', bowls: 'bowl', glasses: 'glass', slices: 'slice',
+  pieces: 'piece', eggs: 'egg', fillets: 'fillet', cans: 'can', servings: 'serving', plate: 'serving',
+}
+
+function normalizeUnit(u) {
+  return UNIT_ALIAS[u] || u
+}
+
+// Parse a single fragment like "200g chicken breast" or "1 cup of rice"
+function parseFragment(fragment) {
+  const text = fragment.toLowerCase().trim()
+  if (!text) return null
+
+  // Find the food by longest matching alias.
+  const match = ALIAS_INDEX.find((entry) => text.includes(entry.alias))
+  if (!match) return null
+  const food = match.food
+
+  // Extract quantity + unit.
+  let qty = null
+  let unit = null
+
+  // pattern: number immediately followed by unit e.g. 200g, 250ml
+  const glued = text.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/)
+  if (glued) {
+    qty = parseFloat(glued[1])
+    unit = glued[2]
+  } else {
+    // number (or word number) then optional unit word
+    const numMatch = text.match(/(\d+(?:\.\d+)?|half|quarter|a|an|one|two|three|four|five|six)\s*(cup|cups|bowl|glass|slice|slices|piece|pieces|medium|small|large|handful|egg|eggs|fillet|can|serving|breast|steak|pot|block)?/)
+    if (numMatch) {
+      qty = WORD_NUM[numMatch[1]] ?? parseFloat(numMatch[1])
+      if (numMatch[2]) unit = numMatch[2]
+    }
+  }
+
+  // Fall back to the food's default portion.
+  if (qty == null || Number.isNaN(qty)) {
+    qty = food.defaultPortion.qty
+    unit = food.defaultPortion.unit
+  }
+  if (!unit) unit = food.defaultPortion.unit
+  unit = normalizeUnit(unit)
+
+  return scaleFood(food, qty, unit)
+}
+
+// Given a food, qty, unit -> compute grams and scaled nutrients.
+export function scaleFood(food, qty, unit) {
+  let grams
+  if (unit === 'kg') grams = qty * 1000
+  else if (unit === 'l') grams = qty * 1000
+  else if (unit === 'ml') grams = qty // approx 1ml ≈ 1g for our foods
+  else if (unit === 'g') grams = qty
+  else {
+    const unitGrams = food.portions[unit] || food.portions.serving || 100
+    grams = qty * unitGrams
+  }
+
+  const factor = grams / 100
+  const nutrients = {}
+  for (const n of NUTRIENTS) {
+    nutrients[n.key] = Math.round(((food.per100[n.key] || 0) * factor) * 10) / 10
+  }
+
+  const portionLabel = formatPortion(qty, unit, grams, food)
+
+  return {
+    id: food.id + '_' + Math.random().toString(36).slice(2, 7),
+    foodId: food.id,
+    name: food.name,
+    emoji: food.emoji,
+    tags: food.tags,
+    qty,
+    unit,
+    grams: Math.round(grams),
+    portion: portionLabel,
+    nutrients,
+  }
+}
+
+function formatPortion(qty, unit, grams, food) {
+  if (unit === 'g') return `${Math.round(grams)} g`
+  if (unit === 'ml') return `${Math.round(grams)} ml`
+  const unitName = qty === 1 ? unit : unit + (unit.endsWith('s') ? '' : 's')
+  const q = qty % 1 === 0 ? qty : qty
+  return `${q} ${unitName} (${Math.round(grams)} g)`
+}
+
+// Main parser used by Log Food page.
+export function parseMeal(input) {
+  const fragments = input
+    .replace(/\band\b/gi, ',')
+    .replace(/\bwith\b/gi, ',')
+    .replace(/\bplus\b/gi, ',')
+    .replace(/\+/g, ',')
+    .replace(/\bof\b/gi, ' ')
+    .split(/[,\n]/)
+
+  const items = []
+  for (const frag of fragments) {
+    const item = parseFragment(frag)
+    if (item && !items.find((i) => i.foodId === item.foodId)) items.push(item)
+  }
+  return items
+}
+
+/* ============================================================
+   TOTALS + ANALYSIS
+   ============================================================ */
+
+export function sumNutrients(logItems) {
+  const totals = emptyTotals()
+  for (const item of logItems) {
+    for (const n of NUTRIENTS) {
+      totals[n.key] += item.nutrients[n.key] || 0
+    }
+  }
+  for (const k in totals) totals[k] = Math.round(totals[k] * 10) / 10
+  return totals
+}
+
+// Returns { low: [...], high: [...], onTrack: [...] } keyed nutrient analysis.
+export function analyzeDay(totals, profile) {
+  const targets = getTargets(profile)
+  const rows = NUTRIENTS.filter((n) => n.key !== 'calories').map((n) => {
+    const value = totals[n.key] || 0
+    const target = targets[n.key]
+    const p = rawPct(value, target)
+    const isCap = CAP_NUTRIENTS.includes(n.key)
+    let status
+    if (isCap) status = p > 100 ? 'over' : 'ok'
+    else if (p >= 85) status = 'high'
+    else if (p >= 50) status = 'mid'
+    else status = 'low'
+    return { ...n, value, target, pct: Math.min(100, p), rawPct: p, status, isCap }
+  })
+
+  const low = rows.filter((r) => !r.isCap && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
+  const high = rows.filter((r) => !r.isCap && r.rawPct >= 85)
+  const over = rows.filter((r) => r.isCap && r.rawPct > 100)
+  return { rows, low, high, over, targets }
+}
+
+// Overall daily "score" 0-100 based on coverage + balance.
+export function dayScore(totals, profile) {
+  const { rows } = analyzeDay(totals, profile)
+  const tracked = rows.filter((r) => !r.isCap)
+  if (tracked.length === 0) return 0
+  const avg = tracked.reduce((s, r) => s + Math.min(100, r.rawPct), 0) / tracked.length
+  // gentle curve so a partial day still feels rewarding
+  return Math.max(0, Math.min(100, Math.round(40 + avg * 0.6)))
+}
+
+/* ============================================================
+   AI SUMMARY TEXT
+   ============================================================ */
+
+export function buildSummary(totals, profile) {
+  const { low, high } = analyzeDay(totals, profile)
+  if (Object.values(totals).every((v) => v === 0)) {
+    return 'Log your first meal and I’ll break down exactly what your body is getting — and what it still needs today.'
+  }
+  const lowNames = low.slice(0, 3).map((r) => r.label)
+  const highNames = high.slice(0, 2).map((r) => r.label)
+
+  let s = ''
+  if (lowNames.length) {
+    s += `You're low on ${listJoin(lowNames)} today. `
+  } else {
+    s += `Great balance so far — most nutrients are on track. `
+  }
+  if (highNames.length) {
+    s += `You've already had plenty of ${listJoin(highNames)}. `
+  }
+  if (lowNames.length) {
+    const suggestFruit = low.some((r) => ['vitC', 'vitA', 'fibre', 'vitB9'].includes(r.key))
+    s += suggestFruit
+      ? `Your next meal can be lighter and include fruit or vegetables to fill the gaps.`
+      : `Aim your next meal at those nutrients to round out the day.`
+  }
+  return s.trim()
+}
+
+function listJoin(arr) {
+  if (arr.length <= 1) return arr.join('')
+  return arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1]
+}
+
+/* ============================================================
+   DIETARY / ALLERGY / MEDICAL FILTERING
+   ============================================================ */
+
+// Map allergy keys -> food tags that conflict.
+const ALLERGY_TAGS = {
+  nuts: ['nuts'],
+  dairy: ['dairy'],
+  gluten: ['gluten'],
+  shellfish: ['shellfish'],
+  eggs: ['egg'],
+  soy: ['soy'],
+}
+
+// Which tags each diet forbids.
+const DIET_FORBIDS = {
+  vegan: ['meat', 'poultry', 'beef', 'pork', 'fish', 'shellfish', 'dairy', 'egg', 'honey'],
+  vegetarian: ['meat', 'poultry', 'beef', 'pork', 'fish', 'shellfish'],
+  pescatarian: ['meat', 'poultry', 'beef', 'pork'],
+  no_beef: ['beef'],
+  halal: ['pork'],
+  kosher: ['pork', 'shellfish'],
+}
+
+// Returns { ok:boolean, conflicts:[strings] } for a food given profile prefs.
+export function checkFood(tags = [], profile = {}) {
+  const conflicts = []
+  const allergies = profile.allergies || []
+  const diets = profile.diets || []
+
+  for (const a of allergies) {
+    const bad = ALLERGY_TAGS[a] || []
+    if (bad.some((t) => tags.includes(t))) conflicts.push(`Contains ${a}`)
+  }
+  for (const d of diets) {
+    const forbid = DIET_FORBIDS[d] || []
+    const hit = forbid.filter((t) => tags.includes(t))
+    if (hit.length) conflicts.push(`Not ${d.replace('_', ' ')}`)
+  }
+  // dedupe
+  const uniq = [...new Set(conflicts)]
+  return { ok: uniq.length === 0, conflicts: uniq }
+}
+
+/* ============================================================
+   RECOMMENDATION ENGINE
+   ============================================================ */
+
+// Meal candidates: composed of real foods, tagged with which nutrients they boost.
+const MEAL_CANDIDATES = [
+  {
+    name: 'Orange + Greek yoghurt + oats', emoji: '🍊', portion: '1 bowl (about 250g)',
+    foods: ['orange', 'yoghurt', 'oats'], boosts: ['vitC', 'fibre', 'calcium'],
+    reason: 'Boosts vitamin C, fibre, and calcium to support immunity and digestion — without adding more meat.',
+  },
+  {
+    name: 'Spinach + banana smoothie', emoji: '🥬', portion: '1 glass (about 300ml)',
+    foods: ['spinach', 'banana', 'milk'], boosts: ['iron', 'vitA', 'vitB9', 'potassium'],
+    reason: 'Supports energy, eye health, and cell function with iron, vitamin A, and folate.',
+  },
+  {
+    name: 'Avocado toast + berries', emoji: '🥑', portion: '1 plate',
+    foods: ['avocado', 'bread'], boosts: ['fat', 'fibre', 'vitE', 'vitK'],
+    reason: 'Provides lasting energy, supports heart health, and adds antioxidants.',
+  },
+  {
+    name: 'Lentil & spinach bowl', emoji: '🫘', portion: '1 bowl (about 300g)',
+    foods: ['lentils', 'spinach'], boosts: ['iron', 'fibre', 'protein', 'vitB9'],
+    reason: 'Plant-based iron and fibre. Pair with the vitamin C to help your body absorb the iron.',
+  },
+  {
+    name: 'Kiwi + almonds snack', emoji: '🥝', portion: '2 kiwi + small handful',
+    foods: ['kiwi', 'almonds'], boosts: ['vitC', 'vitE', 'magnesium', 'fibre'],
+    reason: 'A light snack rich in vitamin C and vitamin E to top up antioxidants.',
+  },
+  {
+    name: 'Salmon + broccoli', emoji: '🐠', portion: '1 fillet + 1 cup',
+    foods: ['salmon', 'broccoli'], boosts: ['vitD', 'protein', 'vitK', 'vitC'],
+    reason: 'Vitamin D and quality protein with vitamin-K-rich greens.',
+  },
+  {
+    name: 'Broccoli + sweet potato', emoji: '🥦', portion: '1 plate',
+    foods: ['broccoli', 'sweet_potato'], boosts: ['vitA', 'vitC', 'fibre', 'potassium'],
+    reason: 'A colourful plate loaded with vitamin A, vitamin C, and fibre.',
+  },
+  {
+    name: 'Pumpkin seeds + yoghurt', emoji: '🎃', portion: '1 pot + small handful',
+    foods: ['pumpkin_seeds', 'yoghurt'], boosts: ['magnesium', 'zinc', 'calcium', 'iron'],
+    reason: 'Great for magnesium, zinc, and calcium to support muscles and bones.',
+  },
+  {
+    name: 'Carrot & orange plate', emoji: '🥕', portion: '2 carrots + 1 orange',
+    foods: ['carrot', 'orange'], boosts: ['vitA', 'vitC', 'fibre'],
+    reason: 'A crunchy, low-calorie way to boost vitamin A and vitamin C.',
+  },
+  {
+    name: 'Bean & tofu salad', emoji: '🥗', portion: '1 bowl',
+    foods: ['beans', 'tofu', 'spinach'], boosts: ['protein', 'iron', 'calcium', 'fibre'],
+    reason: 'Plant protein with iron and calcium — filling without red meat.',
+  },
+]
+
+// Score each candidate against the day's missing nutrients + goal.
+export function recommend(totals, profile, limit = 4) {
+  const { low, high, targets } = analyzeDay(totals, profile)
+  const lowKeys = low.map((r) => r.key)
+  const highKeys = high.map((r) => r.key)
+  const proteinHigh = highKeys.includes('protein')
+
+  const scored = MEAL_CANDIDATES.map((meal) => {
+    // build combined nutrient contribution for tag/conflict checks
+    const tags = [...new Set(meal.foods.flatMap((fid) => FOOD_MAP[fid]?.tags || []))]
+    const check = checkFood(tags, profile)
+
+    let score = 0
+    const helps = []
+    meal.boosts.forEach((b, i) => {
+      if (lowKeys.includes(b)) {
+        score += (3 - Math.min(2, i)) * 3
+        helps.push(b)
+      }
+    })
+    // avoid piling on nutrients already high (esp. protein)
+    if (proteinHigh && meal.boosts.includes('protein') && tags.some((t) => ['meat', 'beef', 'poultry'].includes(t))) {
+      score -= 6
+    }
+    // goal nudges
+    if (profile.goal === 'muscle_gain' && meal.boosts.includes('protein')) score += 2
+    if (profile.goal === 'weight_loss' && meal.boosts.includes('fibre')) score += 2
+    if (profile.goal === 'immune' && (meal.boosts.includes('vitC') || meal.boosts.includes('vitA'))) score += 2
+
+    // medical safety adjustments
+    const conditions = profile.conditions || []
+    const warnings = []
+    const nut = combinedNutrients(meal.foods)
+    if (conditions.includes('high_bp') && nut.sodium > 400) { warnings.push('Higher in sodium — go easy on added salt.'); score -= 3 }
+    if (conditions.includes('diabetes') && nut.sugar > 18) { warnings.push('Naturally higher in sugar — balance with protein or fibre.'); score -= 2 }
+    if ((conditions.includes('low_iron') || conditions.includes('anaemia')) && helps.includes('iron')) score += 4
+
+    return { meal, tags, check, score, helps: helps.length ? helps : meal.boosts.slice(0, 3), warnings }
+  })
+
+  const safe = scored.filter((s) => s.check.ok)
+  safe.sort((a, b) => b.score - a.score)
+  const chosen = (safe.length ? safe : scored).slice(0, limit)
+
+  const dietLabel = (profile.diets && profile.diets[0]) ? prettyDiet(profile.diets[0]) : 'Balanced'
+
+  return chosen.map((s) => ({
+    ...s.meal,
+    helps: s.helps,
+    fits: dietLabel,
+    allergenSafe: s.check.ok,
+    conflicts: s.check.conflicts,
+    warnings: s.warnings,
+    nutrientLabels: s.helps.map((k) => NUTRIENT_MAP[k]?.label || k),
+  }))
+}
+
+function combinedNutrients(foodIds) {
+  const t = emptyTotals()
+  foodIds.forEach((fid) => {
+    const f = FOOD_MAP[fid]
+    if (!f) return
+    for (const n of NUTRIENTS) t[n.key] += f.per100[n.key] || 0
+  })
+  return t
+}
+
+function prettyDiet(d) {
+  return ({
+    vegan: 'Vegan', vegetarian: 'Vegetarian', pescatarian: 'Pescatarian',
+    halal: 'Halal', kosher: 'Kosher', no_beef: 'No beef', none: 'No restriction',
+    custom: 'Custom',
+  })[d] || d
+}
+
+/* ============================================================
+   MEDICAL TIPS  (nutrition guidance, not medical advice)
+   ============================================================ */
+
+export const MEDICAL_TIPS = {
+  low_iron: {
+    title: 'Low iron',
+    tip: 'Iron-rich foods like spinach, lentils, beans, pumpkin seeds and fortified cereals can help. Pair them with vitamin C foods (orange, kiwi, peppers) to boost absorption.',
+  },
+  anaemia: {
+    title: 'Anaemia',
+    tip: 'Focus on iron and folate — leafy greens, lentils, beans. Combine with vitamin C to help absorption.',
+  },
+  diabetes: {
+    title: 'Diabetes',
+    tip: 'Favour balanced meals with fibre and protein, and go easy on high-sugar foods and drinks to help steady energy.',
+  },
+  high_bp: {
+    title: 'High blood pressure',
+    tip: 'Lower-sodium choices help — fresh vegetables, fruit, and potassium-rich foods like banana and sweet potato. Watch added salt.',
+  },
+  high_cholesterol: {
+    title: 'High cholesterol',
+    tip: 'Soluble fibre (oats, beans), healthy fats (avocado, nuts, salmon) and plenty of vegetables are supportive choices.',
+  },
+  vit_d_deficiency: {
+    title: 'Vitamin D deficiency',
+    tip: 'Salmon, eggs, and fortified foods add vitamin D. Safe sun exposure helps too.',
+  },
+  ibs: {
+    title: 'IBS',
+    tip: 'Gentle, well-tolerated foods and steady fibre can help — everyone is different, so notice your own triggers.',
+  },
+  kidney: {
+    title: 'Kidney issues',
+    tip: 'Portion of protein, sodium and potassium may need care. Speak with your care team about targets that fit you.',
+  },
+}
+
+export const DISCLAIMER =
+  'This is general nutrition guidance, not medical advice. Consider speaking to a healthcare professional before making big changes or taking supplements.'
