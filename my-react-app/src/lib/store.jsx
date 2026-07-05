@@ -33,7 +33,7 @@ function loadSettings() {
 }
 
 function defaultSettings() {
-  return { notifications: true, reminderFrequency: 'Daily', units: 'Metric' }
+  return { notifications: true, reminderFrequency: 'Daily', units: 'Metric', theme: 'Light' }
 }
 
 function emptyDay() {
@@ -182,6 +182,11 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     persistLocalState(state)
   }, [state])
+
+  useEffect(() => {
+    const theme = state.settings?.theme === 'Dark' ? 'dark' : 'light'
+    document.documentElement.dataset.theme = theme
+  }, [state.settings?.theme])
 
   useEffect(() => {
     if (!isSupabaseConfigured) return

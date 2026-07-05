@@ -22,7 +22,7 @@ export default function Settings() {
           <h1 className="h1">Settings</h1>
           <span style={{ fontSize: 32 }}>💚</span>
         </div>
-        <p className="sub" style={{ marginTop: 6 }}>Manage your preferences and personalise your SimpleVit experience.</p>
+        <p className="sub" style={{ marginTop: 6 }}>Notifications, theme, units, privacy</p>
       </div>
 
       <div className="gap-10">
@@ -41,6 +41,8 @@ export default function Settings() {
 
         <Row icon="clock" title="Reminder Frequency" desc="How often you want reminders"
           value={s.reminderFrequency} onClick={() => cycle('reminderFrequency', ['Daily', 'Twice daily', 'Hourly', 'Off'])} />
+        <Row icon="moon" title="Theme" desc="Switch between light and dark mode"
+          value={s.theme || 'Light'} onClick={() => cycle('theme', ['Light', 'Dark'])} />
         <Row icon="ruler" title="Units" desc="Choose your preferred units"
           value={s.units} onClick={() => cycle('units', ['Metric', 'Imperial'])} />
         <Row icon="leaf" title="Allergies & Restrictions" desc="Manage allergens and dietary preferences" onClick={() => nav('/dietary')} />
