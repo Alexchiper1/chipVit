@@ -17,6 +17,7 @@ Optional USDA setup:
 ```bash
 cp .env.example .env
 # set VITE_FDC_API_KEY=your USDA FoodData Central API key
+# set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY if using Supabase Auth + sync
 ```
 
 On the sign-in screen, tap **“Explore with demo data (Priya)”** to load a sample profile + a week of meals and see every feature working.
@@ -38,13 +39,32 @@ On the sign-in screen, tap **“Explore with demo data (Priya)”** to load a sa
 | File | Responsibility |
 |------|----------------|
 | `src/services/nutritionService.js` | Searches USDA FoodData Central first, caches API results, falls back locally |
+| `src/lib/supabase.js` | Supabase client bootstrap for auth and per-user cloud sync |
 | `src/utils/foodParser.js` | Splits plain-English meals and detects portions like grams, cups, slices, fillets |
 | `src/utils/nutrientMapper.js` | Maps USDA nutrients into SimpleVit fields, including ALA/EPA/DPA/DHA omega-3 calculation |
 | `src/data/foodDatabase.js` | Expanded local fallback database with approximate per-100g values |
 | `src/data/nutrients.js` | Canonical nutrient catalogue (macros, vitamins, minerals, fatty acids) |
 | `src/data/targets.js` | Personalised daily nutrition targets and caps (calories, macros, vitamins, minerals, medical adjustments) |
 | `src/lib/ai.js` | Totals, low/high analysis, summary text, diet/allergy/medical filtering, recommendation scoring |
-| `src/lib/store.jsx` | localStorage-backed app state (users, profile, food logs, water, nicotine counts, settings) |
+| `src/lib/store.jsx` | Hybrid app state: Supabase auth/cloud sync when configured, local demo/settings/import support otherwise |
+
+## Supabase setup
+
+If you want real separate accounts and cross-device sync:
+
+1. Create a Supabase project.
+2. In the Supabase SQL editor, run `supabase/schema.sql`.
+3. Add these env vars in Netlify or a local `.env`:
+
+```env
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+With Supabase configured, SimpleVit uses:
+- `profiles` for the signed-in user's profile
+- `daily_states` for per-day logs, water, nicotine, and notes
+- browser `localStorage` only for demo mode, local settings, and optional one-time import into a cloud account
 
 ## Data model (localStorage)
 

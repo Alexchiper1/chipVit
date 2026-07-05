@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
 import { Logo } from '../components/ui'
 import Icon from '../components/Icon'
@@ -7,6 +7,7 @@ import { useStore } from '../lib/store'
 
 export default function Auth() {
   const [params] = useSearchParams()
+  const loc = useLocation()
   const nav = useNavigate()
   const store = useStore()
   const [mode, setMode] = useState(params.get('mode') === 'login' ? 'login' : 'signup')
@@ -14,24 +15,50 @@ export default function Auth() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   const isSignup = mode === 'signup'
   const valid = email.includes('@') && password.length >= 4 && (!isSignup || name.trim())
+  const redirectTo = loc.state?.from || '/dashboard'
 
-  function submit(e) {
+  useEffect(() => {
+    if (!store.state.hydrated) return
+    if (!store.state.user) return
+    nav(store.state.profile?.age ? redirectTo : '/setup', { replace: true })
+  }, [nav, redirectTo, store.state.hydrated, store.state.profile?.age, store.state.user])
+
+  async function submit(e) {
     e.preventDefault()
     if (!valid) return
+    setError('')
+    setNotice('')
     setLoading(true)
-    setTimeout(() => {
+
+    try {
       if (isSignup) {
-        store.signup(email, name.trim())
+        const result = await store.signup(email, name.trim(), password)
+        if (!result.ok) {
+          setError(result.error || 'Could not create your account.')
+          return
+        }
+        if (result.needsEmailConfirmation) {
+          setNotice('Check your email to confirm your account, then sign in.')
+          setMode('login')
+          return
+        }
         nav('/setup')
       } else {
-        store.login(email)
-        // if returning demo user already has profile, go to dashboard
-        nav(store.state.profile?.age ? '/dashboard' : '/setup')
+        const result = await store.login(email, password)
+        if (!result.ok) {
+          setError(result.error || 'Could not sign you in.')
+          return
+        }
+        nav(result.hasProfile ? redirectTo : '/setup')
       }
-    }, 650)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -42,6 +69,9 @@ export default function Auth() {
         <h1 className="h1" style={{ marginTop: 12 }}>{isSignup ? 'Create your account' : 'Welcome back'}</h1>
         <p className="sub">{isSignup ? 'Start your personalised nutrition journey.' : 'Sign in to continue where you left off.'}</p>
       </div>
+
+      {error && <div className="card soft" style={{ marginBottom: 12, color: 'var(--danger)' }}>{error}</div>}
+      {notice && <div className="card soft" style={{ marginBottom: 12 }}>{notice}</div>}
 
       <form className="gap-14" onSubmit={submit}>
         {isSignup && (
@@ -65,7 +95,7 @@ export default function Auth() {
       </form>
 
       <div className="center" style={{ marginTop: 18 }}>
-        <button className="sub" onClick={() => setMode(isSignup ? 'login' : 'signup')}>
+        <button className="sub" onClick={() => { setMode(isSignup ? 'login' : 'signup'); setError(''); setNotice('') }}>
           {isSignup ? 'Already have an account? ' : "Don't have an account? "}
           <span className="text-green">{isSignup ? 'Sign in' : 'Sign up'}</span>
         </button>

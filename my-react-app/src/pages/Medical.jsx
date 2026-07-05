@@ -15,8 +15,8 @@ export default function Medical() {
   const [custom, setCustom] = useState(p.custom_condition || '')
   const [saved, setSaved] = useState(false)
 
-  function save() {
-    store.saveProfile({ conditions, custom_condition: custom })
+  async function save() {
+    await store.saveProfile({ conditions, custom_condition: custom })
     setSaved(true)
     setTimeout(() => nav('/profile'), 700)
   }
@@ -61,7 +61,7 @@ export default function Medical() {
 
       <div style={{ margin: '16px 0' }}><Disclaimer>{DISCLAIMER}</Disclaimer></div>
 
-      <button className="btn btn-primary" onClick={save} disabled={saved}>
+      <button className="btn btn-primary" onClick={() => { void save() }} disabled={saved}>
         {saved ? <><Icon name="check" size={18} /> Saved!</> : <>Save & Continue <Icon name="next" size={18} /></>}
       </button>
     </Layout>

@@ -8,6 +8,7 @@ export default function Settings() {
   const nav = useNavigate()
   const store = useStore()
   const s = store.state.settings
+  const isCloudAccount = store.state.mode === 'cloud'
 
   const cycle = (key, options) => {
     const i = options.indexOf(s[key])
@@ -54,12 +55,12 @@ export default function Settings() {
 
       <Disclaimer>SimpleVit provides general nutrition guidance only and is not a substitute for professional medical advice, diagnosis, or treatment.</Disclaimer>
 
-      <button className="btn btn-outline" style={{ marginTop: 18 }} onClick={() => { store.logout(); nav('/') }}>
+      <button className="btn btn-outline" style={{ marginTop: 18 }} onClick={() => { void store.logout().then(() => nav('/')) }}>
         <Icon name="logout" size={18} /> Log out
       </button>
       <button className="note center" style={{ width: '100%', marginTop: 14, color: 'var(--muted)' }}
         onClick={() => { if (confirm('Reset all local data?')) { store.reset(); nav('/') } }}>
-        Reset all data
+        {isCloudAccount ? 'Reset local device data' : 'Reset all data'}
       </button>
     </Layout>
   )

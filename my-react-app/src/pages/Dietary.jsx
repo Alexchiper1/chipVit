@@ -15,8 +15,8 @@ export default function Dietary() {
   const [custom, setCustom] = useState(p.custom_diet || '')
   const [saved, setSaved] = useState(false)
 
-  function save() {
-    store.saveProfile({ diets, allergies, custom_diet: custom })
+  async function save() {
+    await store.saveProfile({ diets, allergies, custom_diet: custom })
     setSaved(true)
     setTimeout(() => nav('/profile'), 700)
   }
@@ -55,7 +55,7 @@ export default function Dietary() {
         Your preferences help us tailor meal ideas and make sure they never include foods you can't eat.
       </div>
 
-      <button className="btn btn-primary" onClick={save} disabled={saved}>
+      <button className="btn btn-primary" onClick={() => { void save() }} disabled={saved}>
         {saved ? <><Icon name="check" size={18} /> Saved!</> : <>Save & Continue <Icon name="next" size={18} /></>}
       </button>
     </Layout>

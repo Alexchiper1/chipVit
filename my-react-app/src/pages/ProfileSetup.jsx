@@ -12,6 +12,7 @@ export default function ProfileSetup() {
   const nav = useNavigate()
   const store = useStore()
   const [step, setStep] = useState(0)
+  const [saving, setSaving] = useState(false)
   const [p, setP] = useState(() => ({
     name: store.state.profile?.name || store.state.user?.name || '',
     age: '', gender: '', height: 170, weight: 65,
@@ -21,12 +22,13 @@ export default function ProfileSetup() {
 
   const set = (patch) => setP((prev) => ({ ...prev, ...patch }))
 
-  function next() {
+  async function next() {
     if (step < STEPS.length - 1) setStep(step + 1)
-    else finish()
+    else await finish()
   }
-  function finish() {
-    store.saveProfile({ ...p, age: Number(p.age) || 28 })
+  async function finish() {
+    setSaving(true)
+    await store.saveProfile({ ...p, age: Number(p.age) || 28 })
     nav('/dashboard')
   }
 
@@ -63,8 +65,8 @@ export default function ProfileSetup() {
       {step === 2 && <StepMedical p={p} set={set} />}
       {step === 3 && <StepFinish p={p} />}
 
-      <button className="btn btn-primary" style={{ marginTop: 24 }} onClick={next} disabled={!canNext}>
-        {step === STEPS.length - 1 ? 'Start using SimpleVit' : 'Save & Continue'} <Icon name="next" size={18} />
+      <button className="btn btn-primary" style={{ marginTop: 24 }} onClick={() => { void next() }} disabled={!canNext || saving}>
+        {saving ? <span className="spinner" /> : <>{step === STEPS.length - 1 ? 'Start using SimpleVit' : 'Save & Continue'} <Icon name="next" size={18} /></>}
       </button>
       <div className="row" style={{ justifyContent: 'center', marginTop: 14, color: 'var(--muted)', fontSize: 12.5 }}>
         <Icon name="shieldCheck" size={14} /> Your data is private and secure
