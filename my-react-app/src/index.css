@@ -246,7 +246,7 @@ a {
 
 .nutrient-panel-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -255,6 +255,7 @@ a {
   border-radius: var(--radius-sm);
   padding: 12px;
   background: #fff;
+  min-width: 0;
 }
 
 .nutrient-name {
@@ -500,19 +501,21 @@ a {
 }
 
 /* ---------- Grids ---------- */
+/* minmax(0, 1fr) lets tracks shrink below content min-width so cards never
+   spill past the frame on narrow screens (prevents grid blowout). */
 .grid-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .grid-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .grid-4 {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .row {
@@ -832,12 +835,12 @@ a {
 /* ---------- Calendar ---------- */
 .grid-7-head {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   margin-bottom: 6px;
 }
 .cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
 .cal-cell {
@@ -864,6 +867,7 @@ a {
 .cal-date {
   width: 34px;
   height: 34px;
+  max-width: 100%;
   border-radius: 999px;
   display: grid;
   place-items: center;

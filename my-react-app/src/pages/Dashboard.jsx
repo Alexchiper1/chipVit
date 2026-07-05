@@ -300,10 +300,10 @@ function MiniRow({ row, tone }) {
   const n = NUTRIENT_MAP[row.key]
   return (
     <div className="row">
-      <span style={{ fontSize: 16 }}>{n.icon}</span>
-      <span style={{ flex: '0 0 auto', fontWeight: 600, fontSize: 13, minWidth: 62 }}>{n.label}</span>
-      <div style={{ flex: 1 }}><Bar value={row.pct} tone={tone} thin /></div>
-      <span className="note" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{row.unavailable ? 'n/a' : `${fmt(row.value)}${n.unit}`}</span>
+      <span style={{ fontSize: 16, flex: '0 0 auto' }}>{n.icon}</span>
+      <span style={{ flex: '1 1 auto', fontWeight: 600, fontSize: 13, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.label}</span>
+      <div style={{ flex: '0 0 34px' }}><Bar value={row.pct} tone={tone} thin /></div>
+      <span className="note" style={{ fontWeight: 700, whiteSpace: 'nowrap', flex: '0 0 auto' }}>{row.unavailable ? 'n/a' : `${fmt(row.value)}${n.unit}`}</span>
     </div>
   )
 }
