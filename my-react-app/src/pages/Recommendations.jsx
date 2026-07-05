@@ -50,15 +50,15 @@ export default function Recommendations() {
 
 function RecCard({ rec, saved, onSave }) {
   return (
-    <div className="card fade-in">
+    <div className="card fade-in rec-card">
+      <button className="rec-save" onClick={onSave}>
+        <Icon name="heart" size={22} style={{ fill: saved ? 'var(--green-500)' : 'none' }} />
+      </button>
       <div className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
         <div style={{ width: 88, height: 88, borderRadius: 18, background: 'linear-gradient(135deg,#eaf5ec,#dcefe0)', display: 'grid', placeItems: 'center', fontSize: 44, flexShrink: 0 }}>{rec.emoji}</div>
         <div style={{ flex: 1 }}>
           <div className="between" style={{ alignItems: 'flex-start' }}>
             <div className="h3" style={{ fontSize: 16.5, lineHeight: 1.2 }}>{rec.name}</div>
-            <button onClick={onSave} style={{ color: saved ? 'var(--green-600)' : 'var(--muted)' }}>
-              <Icon name="heart" size={20} style={{ fill: saved ? 'var(--green-500)' : 'none' }} />
-            </button>
           </div>
           <div className="row" style={{ marginTop: 4, color: 'var(--green-700)', fontWeight: 600, fontSize: 13 }}>
             <Icon name="bowl" size={15} /> {rec.portion}
