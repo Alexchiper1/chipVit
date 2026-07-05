@@ -20,7 +20,7 @@ function defaultSettings() {
 }
 
 function emptyDay() {
-  return { logs: [], water: 0, cigarettes: 0, notes: '' }
+  return { logs: [], water: 0, notes: '' }
 }
 
 const StoreContext = createContext(null)
@@ -86,10 +86,6 @@ export function StoreProvider({ children }) {
       addWater(amount, date = todayKey()) {
         mutateDay(date, (day) => ({ ...day, water: Math.max(0, Math.round((day.water + amount) * 10) / 10) }))
       },
-      setCigarettes(n, date = todayKey()) {
-        mutateDay(date, (day) => ({ ...day, cigarettes: Math.max(0, n) }))
-      },
-
       seedDemo() {
         setState(() => buildDemoState())
       },
@@ -138,8 +134,6 @@ function buildDemoState() {
     gender: 'female',
     height: 170,
     weight: 65,
-    activity: 'moderate',
-    goal: 'balanced',
     diets: ['vegetarian'],
     allergies: [],
     conditions: ['low_iron'],
@@ -162,7 +156,6 @@ function buildDemoState() {
     days[key] = {
       logs: logsFrom(meals[(6 - i) % meals.length]),
       water: 1.2 + ((6 - i) % 4) * 0.35,
-      cigarettes: i === 2 ? 3 : 0,
       notes: '',
     }
   }

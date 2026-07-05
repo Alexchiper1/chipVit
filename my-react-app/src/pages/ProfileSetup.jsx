@@ -4,7 +4,7 @@ import Layout, { TopBar } from '../components/Layout'
 import { Option } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
-import { GENDERS, ACTIVITIES, GOALS, DIETS, ALLERGIES, CONDITIONS, toggle } from '../data/options'
+import { GENDERS, DIETS, ALLERGIES, CONDITIONS, toggle } from '../data/options'
 
 const STEPS = ['Profile', 'Preferences', 'Medical', 'Finish']
 
@@ -15,7 +15,6 @@ export default function ProfileSetup() {
   const [p, setP] = useState(() => ({
     name: store.state.profile?.name || store.state.user?.name || '',
     age: '', gender: '', height: 170, weight: 65,
-    activity: 'moderate', goal: 'balanced',
     diets: [], allergies: [], conditions: [], custom_condition: '',
     ...store.state.profile,
   }))
@@ -119,22 +118,9 @@ function StepProfile({ p, set }) {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 12 }}>
-        <label className="field-label"><Icon name="walk" size={16} /> Activity Level</label>
-        <div className="grid-2">
-          {ACTIVITIES.map((a) => (
-            <Option key={a.key} selected={p.activity === a.key} onClick={() => set({ activity: a.key })} icon={a.emoji} title={a.label} />
-          ))}
-        </div>
-      </div>
-
-      <div className="card">
-        <label className="field-label"><Icon name="target" size={16} /> Your Goal</label>
-        <div className="gap-10">
-          {GOALS.map((g) => (
-            <Option key={g.key} selected={p.goal === g.key} onClick={() => set({ goal: g.key })} icon={g.emoji} title={g.label} desc={g.desc} />
-          ))}
-        </div>
+      <div className="disclaimer">
+        <Icon name="leaf" size={18} style={{ flexShrink: 0, color: 'var(--green-600)' }} />
+        SimpleVit focuses on nutrient coverage: vitamins, minerals, macros, hydration, and dietary safety.
       </div>
     </div>
   )
@@ -189,8 +175,6 @@ function StepMedical({ p, set }) {
 
 function StepFinish({ p }) {
   const summary = [
-    ['Goal', GOALS.find((g) => g.key === p.goal)?.label],
-    ['Activity', ACTIVITIES.find((a) => a.key === p.activity)?.label],
     ['Diet', p.diets.length ? p.diets.map((d) => DIETS.find((x) => x.key === d)?.label).join(', ') : 'No restriction'],
     ['Allergies', p.allergies.length ? p.allergies.map((a) => ALLERGIES.find((x) => x.key === a)?.label).join(', ') : 'None'],
     ['Conditions', p.conditions.length ? p.conditions.map((c) => CONDITIONS.find((x) => x.key === c)?.label).join(', ') : (p.custom_condition || 'None')],

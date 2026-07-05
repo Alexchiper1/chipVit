@@ -1,10 +1,11 @@
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { Logo, Bar, ScoreRing, SectionHead } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore, useToday } from '../lib/store'
-import { analyzeDay, buildSummary, dayScore } from '../lib/ai'
-import { NUTRIENT_MAP } from '../data/nutrients'
+import { analyzeDay, buildSummary, dayScore, sumNutrients } from '../lib/ai'
+import { NUTRIENTS, NUTRIENT_MAP } from '../data/nutrients'
 
 // Which nutrients to feature as big tiles
 const FEATURED = ['protein', 'fibre', 'vitC', 'iron', 'calcium', 'vitD']
@@ -16,12 +17,26 @@ export default function Dashboard() {
   const { day, totals } = useToday()
   const profile = state.profile || {}
   const name = (profile.name || 'there').split(' ')[0]
+  const [showReminder, setShowReminder] = useState(false)
 
   const { rows, low, high, targets } = analyzeDay(totals, profile)
   const rowMap = Object.fromEntries(rows.map((r) => [r.key, r]))
   const summary = buildSummary(totals, profile)
   const score = dayScore(totals, profile)
   const hasData = day.logs.length > 0
+  const reminder = useMemo(() => buildThreeDayReminder(state.days, profile), [state.days, profile])
+
+  useEffect(() => {
+    if (!reminder) return
+    const key = `simplevit_reminder_${reminder.key}_${reminder.range}`
+    if (sessionStorage.getItem(key)) return
+    setShowReminder(true)
+  }, [reminder])
+
+  function dismissReminder() {
+    if (reminder) sessionStorage.setItem(`simplevit_reminder_${reminder.key}_${reminder.range}`, '1')
+    setShowReminder(false)
+  }
 
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -35,7 +50,7 @@ export default function Dashboard() {
     <Layout>
       <div className="between" style={{ marginBottom: 14 }}>
         <Logo size={26} />
-        <button className="icon-btn" onClick={() => nav('/smoking')}><Icon name="bell" size={20} /></button>
+        <button className="icon-btn" onClick={() => nav('/settings')}><Icon name="bell" size={20} /></button>
       </div>
 
       <div className="row" style={{ marginBottom: 16 }}>
@@ -130,8 +145,104 @@ export default function Dashboard() {
           See what to eat next <Icon name="next" size={16} />
         </button>
       </div>
+
+      {showReminder && reminder && (
+        <div className="modal-backdrop">
+          <div className="modal-card fade-in">
+            <div className="between" style={{ alignItems: 'flex-start', marginBottom: 10 }}>
+              <div>
+                <div className="note text-orange">3-day nutrition reminder</div>
+                <h2 className="h2">{reminder.label} has been low</h2>
+              </div>
+              <button className="icon-btn" onClick={dismissReminder}><Icon name="x" size={18} /></button>
+            </div>
+            <p className="sub">
+              Over the last 3 days, your logged meals have been {reminder.missing ? 'missing' : 'low in'} {reminder.label}.
+              SimpleVit can suggest foods that help bring it back up.
+            </p>
+            <div className="card soft" style={{ marginTop: 14 }}>
+              <div className="row">
+                <span style={{ fontSize: 28 }}>{reminder.icon}</span>
+                <div>
+                  <div className="h3">Try foods rich in {reminder.label}</div>
+                  <div className="note">{reminder.examples}</div>
+                </div>
+              </div>
+            </div>
+            <div className="grid-2" style={{ marginTop: 16 }}>
+              <button className="btn btn-outline btn-sm" style={{ width: '100%' }} onClick={dismissReminder}>Dismiss</button>
+              <button className="btn btn-primary btn-sm" style={{ width: '100%' }} onClick={() => { dismissReminder(); nav('/recommendations') }}>Show ideas</button>
+            </div>
+          </div>
+        </div>
+      )}
     </Layout>
   )
+}
+
+function dayKeyOffset(daysAgo) {
+  const d = new Date()
+  d.setDate(d.getDate() - daysAgo)
+  return d.toISOString().slice(0, 10)
+}
+
+function buildThreeDayReminder(days, profile) {
+  const dates = [2, 1, 0].map(dayKeyOffset)
+  const hasRecentLogs = dates.some((d) => days[d]?.logs?.length > 0)
+  if (!hasRecentLogs) return null
+
+  const rowsByDay = dates.map((d) => {
+    const totals = sumNutrients(days[d]?.logs || [])
+    return analyzeDay(totals, profile).rows
+  })
+
+  const candidates = NUTRIENTS
+    .filter((n) => n.group === 'vitamin' || n.group === 'mineral')
+    .map((n) => {
+      const rows = rowsByDay.map((rows) => rows.find((r) => r.key === n.key))
+      const lowEveryDay = rows.every((r) => r && r.rawPct < 50)
+      if (!lowEveryDay) return null
+      const avgPct = rows.reduce((sum, r) => sum + r.rawPct, 0) / rows.length
+      const missing = rows.every((r) => !r.value)
+      return { ...n, avgPct, missing }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.avgPct - b.avgPct)
+
+  const hit = candidates[0]
+  if (!hit) return null
+
+  return {
+    key: hit.key,
+    label: hit.label,
+    icon: hit.icon,
+    missing: hit.missing,
+    range: dates.join('_'),
+    examples: nutrientExamples(hit.key),
+  }
+}
+
+function nutrientExamples(key) {
+  return ({
+    vitA: 'carrots, sweet potato, spinach, broccoli',
+    vitB1: 'oats, beans, lentils, wholemeal bread',
+    vitB2: 'milk, yoghurt, eggs, almonds',
+    vitB3: 'chicken, tuna, salmon, whole grains',
+    vitB5: 'eggs, oats, avocado, chicken',
+    vitB6: 'banana, potato, salmon, chicken',
+    vitB7: 'eggs, almonds, oats',
+    vitB9: 'lentils, spinach, beans, orange',
+    vitB12: 'eggs, milk, yoghurt, fish',
+    vitC: 'orange, kiwi, broccoli, spinach',
+    vitD: 'salmon, eggs, fortified milk or yoghurt',
+    vitE: 'almonds, avocado, kiwi, spinach',
+    vitK: 'spinach, broccoli, kiwi',
+    iron: 'lentils, spinach, tofu, beans, pumpkin seeds',
+    calcium: 'yoghurt, milk, tofu, cheese, broccoli',
+    magnesium: 'pumpkin seeds, almonds, oats, beans',
+    zinc: 'pumpkin seeds, beef, oats, lentils',
+    potassium: 'banana, sweet potato, spinach, beans',
+  })[key] || 'varied fruit, vegetables, legumes, nuts, seeds, dairy, or fortified foods'
 }
 
 // separate to access store hook cleanly

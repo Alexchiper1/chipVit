@@ -44,7 +44,6 @@ export default function Settings() {
           value={s.units} onClick={() => cycle('units', ['Metric', 'Imperial'])} />
         <Row icon="lock" title="Privacy" desc="Manage your data and privacy settings" />
         <Row icon="leaf" title="Allergies & Restrictions" desc="Manage allergens and dietary preferences" onClick={() => nav('/dietary')} />
-        <Row icon="device" title="Connected Devices" desc="Sync with your favourite devices" />
         <Row icon="help" title="Help & Support" desc="Get help or contact our support team" />
       </div>
 

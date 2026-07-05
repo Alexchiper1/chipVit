@@ -26,7 +26,7 @@ export default function Recommendations() {
           <Icon name="sparkle" size={22} style={{ color: 'var(--green-600)' }} />
           <h1 className="h1">What to Eat Next</h1>
         </div>
-        <p className="sub" style={{ marginTop: 6 }}>AI picks what's best for your body, goals, and preferences.</p>
+        <p className="sub" style={{ marginTop: 6 }}>AI picks foods for the nutrients your body still needs, while respecting your preferences.</p>
       </div>
 
       <div className="gap-18">
@@ -38,7 +38,7 @@ export default function Recommendations() {
       <div className="card soft" style={{ marginTop: 18 }}>
         <div className="row">
           <Icon name="sparkle" size={18} style={{ color: 'var(--green-600)' }} />
-          <span className="note" style={{ flex: 1 }}>These picks update as you log meals and hit your goals.</span>
+          <span className="note" style={{ flex: 1 }}>These picks update as you log meals and fill your nutrient gaps.</span>
           <Icon name="next" size={16} style={{ color: 'var(--green-600)' }} />
         </div>
       </div>

@@ -307,7 +307,7 @@ const MEAL_CANDIDATES = [
   },
 ]
 
-// Score each candidate against the day's missing nutrients + goal.
+// Score each candidate against the day's missing nutrients.
 export function recommend(totals, profile, limit = 4) {
   const { low, high, targets } = analyzeDay(totals, profile)
   const lowKeys = low.map((r) => r.key)
@@ -331,11 +331,6 @@ export function recommend(totals, profile, limit = 4) {
     if (proteinHigh && meal.boosts.includes('protein') && tags.some((t) => ['meat', 'beef', 'poultry'].includes(t))) {
       score -= 6
     }
-    // goal nudges
-    if (profile.goal === 'muscle_gain' && meal.boosts.includes('protein')) score += 2
-    if (profile.goal === 'weight_loss' && meal.boosts.includes('fibre')) score += 2
-    if (profile.goal === 'immune' && (meal.boosts.includes('vitC') || meal.boosts.includes('vitA'))) score += 2
-
     // medical safety adjustments
     const conditions = profile.conditions || []
     const warnings = []

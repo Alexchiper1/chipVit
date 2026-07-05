@@ -117,6 +117,36 @@ a {
   }
 }
 
+@media (min-width: 900px) {
+  .app-shell {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .phone {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    max-width: none;
+    width: 100%;
+    min-height: 100vh;
+    max-height: 100vh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .screen {
+    grid-column: 2;
+    min-width: 0;
+    height: 100vh;
+    padding: 36px 46px 46px;
+  }
+
+  .screen.no-nav {
+    grid-column: 1 / -1;
+    padding: 46px;
+  }
+}
+
 .screen {
   flex: 1;
   overflow-y: auto;
@@ -537,6 +567,51 @@ a {
   border: 4px solid #fff;
 }
 
+@media (min-width: 900px) {
+  .bottom-nav {
+    position: static;
+    grid-column: 1;
+    grid-row: 1;
+    width: 112px;
+    height: auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    padding: 26px 12px;
+    border-top: none;
+    border-right: 1px solid var(--line);
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 10px 0;
+    border-radius: 18px;
+  }
+
+  .nav-item.active {
+    background: var(--green-50);
+  }
+
+  .nav-item.center {
+    transform: none;
+  }
+
+  .nav-center-btn {
+    width: 54px;
+    height: 54px;
+  }
+
+  .grid-2 {
+    gap: 16px;
+  }
+
+  .grid-3,
+  .grid-4 {
+    gap: 14px;
+  }
+}
+
 /* ---------- Misc ---------- */
 .pill-score {
   display: inline-flex;
@@ -611,6 +686,29 @@ a {
   color: #5c6b62;
   font-size: 12.5px;
   line-height: 1.5;
+}
+
+/* ---------- Modal ---------- */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(16, 35, 26, 0.38);
+  backdrop-filter: blur(6px);
+}
+
+.modal-card {
+  width: min(100%, 440px);
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
+  background: #fff;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--green-100);
+  box-shadow: var(--shadow-lg);
+  padding: 20px;
 }
 
 /* ---------- Toggle ---------- */

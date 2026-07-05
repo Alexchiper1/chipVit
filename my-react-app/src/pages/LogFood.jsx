@@ -4,7 +4,7 @@ import Layout, { TopBar } from '../components/Layout'
 import { Logo, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
-import { parseMeal, sumNutrients, checkFood } from '../lib/ai'
+import { parseMeal, sumNutrients, checkFood, recommend } from '../lib/ai'
 
 const EXAMPLES = ['200g chicken breast and 1 cup of rice', '2 eggs, oats and a banana', '1 bowl of lentils with spinach']
 
@@ -16,12 +16,14 @@ export default function LogFood() {
   const [loading, setLoading] = useState(false)
   const [items, setItems] = useState(null)
   const [added, setAdded] = useState(false)
+  const [nextMeal, setNextMeal] = useState(null)
 
   function analyze() {
     if (!text.trim()) return
     setLoading(true)
     setItems(null)
     setAdded(false)
+    setNextMeal(null)
     setTimeout(() => {
       setItems(parseMeal(text))
       setLoading(false)
@@ -31,8 +33,9 @@ export default function LogFood() {
   function addToday() {
     if (!items?.length) return
     store.addLogs(items)
+    const updatedTotals = sumNutrients([...store.getDay().logs, ...items])
+    setNextMeal(recommend(updatedTotals, profile, 1)[0])
     setAdded(true)
-    setTimeout(() => nav('/dashboard'), 700)
   }
 
   const totals = items ? sumNutrients(items) : null
@@ -104,6 +107,40 @@ export default function LogFood() {
           <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={addToday} disabled={added}>
             {added ? <><Icon name="check" size={18} /> Added!</> : <><Icon name="check" size={18} /> Add to Today</>}
           </button>
+        </div>
+      )}
+
+      {nextMeal && (
+        <div className="modal-backdrop">
+          <div className="modal-card fade-in">
+            <div className="between" style={{ alignItems: 'flex-start', marginBottom: 10 }}>
+              <div>
+                <div className="note text-green">Based on what you still need</div>
+                <h2 className="h2">Try this next</h2>
+              </div>
+              <button className="icon-btn" onClick={() => setNextMeal(null)}><Icon name="x" size={18} /></button>
+            </div>
+            <div className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+              <div style={{ width: 70, height: 70, borderRadius: 18, background: 'var(--green-50)', display: 'grid', placeItems: 'center', fontSize: 38, flexShrink: 0 }}>{nextMeal.emoji}</div>
+              <div style={{ flex: 1 }}>
+                <div className="h3">{nextMeal.name}</div>
+                <div className="note" style={{ marginTop: 3 }}>{nextMeal.portion}</div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                  {nextMeal.nutrientLabels.slice(0, 4).map((n) => <span key={n} className="chip">{n}</span>)}
+                </div>
+              </div>
+            </div>
+            <p className="sub" style={{ marginTop: 12 }}>{nextMeal.reason}</p>
+            {nextMeal.warnings?.length > 0 && (
+              <div className="disclaimer" style={{ marginTop: 12, background: 'var(--amber-soft)', borderColor: 'transparent', color: '#8a5e12' }}>
+                <Icon name="info" size={16} style={{ flexShrink: 0 }} /> {nextMeal.warnings[0]}
+              </div>
+            )}
+            <div className="grid-2" style={{ marginTop: 16 }}>
+              <button className="btn btn-outline btn-sm" style={{ width: '100%' }} onClick={() => nav('/dashboard')}>Dashboard</button>
+              <button className="btn btn-primary btn-sm" style={{ width: '100%' }} onClick={() => nav('/recommendations')}>More ideas</button>
+            </div>
+          </div>
         </div>
       )}
     </Layout>

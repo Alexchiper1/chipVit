@@ -3,14 +3,12 @@ import Layout from '../components/Layout'
 import { Logo } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
-import { GOALS, ACTIVITIES } from '../data/options'
 import { getTargets } from '../data/targets'
 
 const LINKS = [
-  { to: '/setup', icon: 'user', title: 'Edit Profile', desc: 'Name, age, body metrics, goal' },
+  { to: '/setup', icon: 'user', title: 'Edit Profile', desc: 'Name, age, body metrics' },
   { to: '/dietary', icon: 'leaf', title: 'Dietary & Religion', desc: 'Preferences and allergies' },
   { to: '/medical', icon: 'medical', title: 'Medical Conditions', desc: 'For safer recommendations' },
-  { to: '/smoking', icon: 'wind', title: 'Fresh-Air Breaks', desc: 'Smoking & wellbeing tracker' },
   { to: '/settings', icon: 'gear', title: 'Settings', desc: 'Notifications, units, privacy' },
 ]
 
@@ -19,8 +17,6 @@ export default function ProfileHub() {
   const { state } = useStore()
   const p = state.profile || {}
   const targets = getTargets(p)
-  const goal = GOALS.find((g) => g.key === p.goal)
-  const activity = ACTIVITIES.find((a) => a.key === p.activity)
 
   return (
     <Layout>
@@ -37,8 +33,8 @@ export default function ProfileHub() {
         <div className="h2">{p.name || 'Your profile'}</div>
         <div className="sub">{state.user?.email}</div>
         <div className="row" style={{ justifyContent: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-          {goal && <span className="chip">{goal.emoji} {goal.label}</span>}
-          {activity && <span className="chip gray">{activity.emoji} {activity.label}</span>}
+          <span className="chip">🌱 Nutrition tracking</span>
+          <span className="chip gray">Vitamins & minerals</span>
         </div>
       </div>
 

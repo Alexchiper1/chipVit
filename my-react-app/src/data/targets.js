@@ -31,16 +31,13 @@ const BASE_TARGETS = {
 
 // Mifflin-St Jeor BMR -> TDEE for calorie target.
 function calorieTarget(profile) {
-  const { age = 30, gender = 'other', weight = 70, height = 170, activity = 'moderate', goal } = profile
+  const { age = 30, gender = 'other', weight = 70, height = 170 } = profile
   const w = Number(weight) || 70
   const h = Number(height) || 170
   const a = Number(age) || 30
   let bmr = 10 * w + 6.25 * h - 5 * a
   bmr += gender === 'male' ? 5 : gender === 'female' ? -161 : -78
-  const factor = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725 }[activity] || 1.4
-  let cals = bmr * factor
-  if (goal === 'weight_loss') cals -= 400
-  if (goal === 'muscle_gain') cals += 300
+  const cals = bmr * 1.35
   return Math.round(cals / 10) * 10
 }
 
@@ -51,13 +48,9 @@ export function getTargets(profile = {}) {
   const t = { ...BASE_TARGETS }
   t.calories = calorieTarget(profile)
 
-  // Protein scales with weight and goal.
+  // Protein scales with weight as a neutral nutrition target.
   const w = Number(profile.weight) || 70
-  let perKg = 0.8
-  if (profile.goal === 'muscle_gain') perKg = 1.7
-  else if (profile.goal === 'weight_loss') perKg = 1.4
-  else if (profile.activity === 'active') perKg = 1.2
-  t.protein = Math.round(w * perKg)
+  t.protein = Math.round(w * 0.8)
 
   // Gender/age tweaks
   if (profile.gender === 'female') {

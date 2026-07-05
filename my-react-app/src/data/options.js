@@ -4,21 +4,6 @@ export const GENDERS = [
   { key: 'other', label: 'Prefer not to say', icon: 'user' },
 ]
 
-export const ACTIVITIES = [
-  { key: 'sedentary', label: 'Sedentary', emoji: '🛋️', desc: 'Little to no exercise' },
-  { key: 'light', label: 'Lightly Active', emoji: '🚶', desc: '1–3 days a week' },
-  { key: 'moderate', label: 'Moderately Active', emoji: '🏃', desc: '3–5 days a week' },
-  { key: 'active', label: 'Very Active', emoji: '🏋️', desc: '6–7 days a week' },
-]
-
-export const GOALS = [
-  { key: 'balanced', label: 'Balanced Health', emoji: '🌿', desc: 'Maintain overall wellness and daily balance' },
-  { key: 'weight_loss', label: 'Weight Loss', emoji: '🔥', desc: 'Lose weight in a healthy, sustainable way' },
-  { key: 'muscle_gain', label: 'Muscle Gain', emoji: '💪', desc: 'Build lean muscle and improve strength' },
-  { key: 'energy', label: 'Energy Boost', emoji: '⚡', desc: 'Improve energy levels and daily vitality' },
-  { key: 'immune', label: 'Immune Support', emoji: '🛡️', desc: 'Strengthen immunity and stay resilient' },
-]
-
 export const DIETS = [
   { key: 'halal', label: 'Halal', emoji: '🌙' },
   { key: 'kosher', label: 'Kosher', emoji: '✡️' },
