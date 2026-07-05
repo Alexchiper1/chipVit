@@ -794,7 +794,7 @@ a {
 
 /* ---------- Modal ---------- */
 .modal-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 40;
   display: grid;
@@ -813,6 +813,17 @@ a {
   border: 1px solid var(--green-100);
   box-shadow: var(--shadow-lg);
   padding: 20px;
+}
+
+@media (max-width: 520px) {
+  .modal-backdrop {
+    padding: 16px;
+  }
+
+  .modal-card {
+    width: 100%;
+    max-height: calc(100vh - 32px);
+  }
 }
 
 /* ---------- Toggle ---------- */
