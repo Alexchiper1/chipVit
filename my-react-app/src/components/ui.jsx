@@ -61,13 +61,14 @@ export function Option({ selected, onClick, children, title, desc, icon, multi }
         {title ? <span className="opt-title">{title}</span> : children}
         {desc && <span className="opt-desc">{desc}</span>}
       </span>
-      {selected && (
-        <span className="check">
-          <Icon name="check" size={12} strokeWidth={3} />
-        </span>
-      )}
-      {multi && !selected && (
-        <span style={{ width: 18, height: 18, borderRadius: 6, border: '1.5px solid var(--line)' }} />
+      {multi && (
+        selected ? (
+          <span className="check">
+            <Icon name="check" size={12} strokeWidth={3} />
+          </span>
+        ) : (
+          <span className="check check-empty" />
+        )
       )}
     </button>
   )

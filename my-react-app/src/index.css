@@ -458,6 +458,10 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  height: 56px;
+  min-height: 56px;
+  box-sizing: border-box;
   padding: 14px;
   border-radius: var(--radius-sm);
   border: 1.5px solid var(--line);
@@ -468,6 +472,11 @@ a {
   text-align: left;
   transition: all 0.14s ease;
   position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+  box-shadow: none;
+  flex-shrink: 0;
 }
 .opt:hover {
   border-color: var(--green-300);
@@ -476,6 +485,14 @@ a {
   border-color: var(--green-500);
   background: var(--green-50);
   box-shadow: inset 0 0 0 1px var(--green-400);
+}
+.opt:focus-visible {
+  border-color: var(--green-500);
+  box-shadow: inset 0 0 0 1px var(--green-400);
+}
+.grid-2 > .opt,
+.grid-3 > .opt {
+  height: 56px;
 }
 .opt .opt-title {
   font-weight: 700;
@@ -498,6 +515,11 @@ a {
   display: grid;
   place-items: center;
   font-size: 11px;
+}
+.opt .check-empty {
+  background: #fff;
+  border: 1.5px solid var(--line);
+  color: transparent;
 }
 
 /* ---------- Grids ---------- */
@@ -531,12 +553,18 @@ a {
 .stack {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .gap-6 > * + * {
   margin-top: 6px;
 }
 .gap-10 > * + * {
   margin-top: 10px;
+}
+.grid-2.gap-10 > * + *,
+.grid-3.gap-10 > * + *,
+.grid-4.gap-10 > * + * {
+  margin-top: 0;
 }
 .gap-14 > * + * {
   margin-top: 14px;
