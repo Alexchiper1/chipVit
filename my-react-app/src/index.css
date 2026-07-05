@@ -623,9 +623,10 @@ a {
 
 /* ---------- Bottom nav ---------- */
 .bottom-nav {
-  position: absolute;
-  left: 0;
-  right: 0;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, 460px);
   bottom: 0;
   height: 78px;
   background: rgba(255, 255, 255, 0.92);
@@ -636,6 +637,7 @@ a {
   justify-content: space-around;
   padding: 0 8px 6px;
   z-index: 20;
+  box-sizing: border-box;
 }
 .nav-item {
   display: flex;
