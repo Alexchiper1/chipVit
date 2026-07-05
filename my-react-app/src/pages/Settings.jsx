@@ -42,10 +42,8 @@ export default function Settings() {
           value={s.reminderFrequency} onClick={() => cycle('reminderFrequency', ['Daily', 'Twice daily', 'Hourly', 'Off'])} />
         <Row icon="ruler" title="Units" desc="Choose your preferred units"
           value={s.units} onClick={() => cycle('units', ['Metric', 'Imperial'])} />
-        <Row icon="lock" title="Privacy" desc="Manage your data and privacy settings" />
         <Row icon="leaf" title="Allergies & Restrictions" desc="Manage allergens and dietary preferences" onClick={() => nav('/dietary')} />
         <Row icon="wind" title="Nicotine Tracker" desc="Cigarettes, vape puffs, snus, and nutrition support" onClick={() => nav('/nicotine')} />
-        <Row icon="help" title="Help & Support" desc="Get help or contact our support team" />
       </div>
 
       <div className="card soft center" style={{ margin: '18px 0 14px' }}>
