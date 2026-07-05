@@ -9,11 +9,11 @@ import { recommend, dayScore, DISCLAIMER } from '../lib/ai'
 export default function Recommendations() {
   const nav = useNavigate()
   const { state } = useStore()
-  const { totals } = useToday()
+  const { day, totals } = useToday()
   const profile = state.profile || {}
   const [saved, setSaved] = useState([])
 
-  const recs = useMemo(() => recommend(totals, profile, 4), [totals, profile])
+  const recs = useMemo(() => recommend(totals, profile, 4, day), [totals, profile, day])
   const score = dayScore(totals, profile)
 
   return (

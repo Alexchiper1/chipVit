@@ -5,10 +5,14 @@ import { Logo, Bar, ScoreRing, SectionHead } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore, useToday } from '../lib/store'
 import { analyzeDay, buildSummary, dayScore, sumNutrients } from '../lib/ai'
-import { NUTRIENTS, NUTRIENT_MAP } from '../data/nutrients'
+import { MACROS, MINERALS, NUTRIENTS, NUTRIENT_MAP, OTHER_NUTRIENTS, VITAMINS } from '../data/nutrients'
 
-// Which nutrients to feature as big tiles
-const FEATURED = ['protein', 'fibre', 'vitC', 'iron', 'calcium', 'vitD']
+const PANEL_SECTIONS = [
+  { title: 'Macros, fats & energy', items: MACROS },
+  { title: 'Vitamins', items: VITAMINS },
+  { title: 'Minerals', items: MINERALS },
+  { title: 'Other tracked items', items: OTHER_NUTRIENTS },
+]
 
 export default function Dashboard() {
   const nav = useNavigate()
@@ -93,9 +97,11 @@ export default function Dashboard() {
         </div>
       )}
 
-      <SectionHead title="Nutrient intake" action="See details" onAction={() => nav('/history')} />
-      <div className="grid-2" style={{ gap: 12, marginBottom: 12 }}>
-        {FEATURED.map((key) => <NutrientTile key={key} row={rowMap[key]} />)}
+      <SectionHead title="Full nutrition panel" action="History" onAction={() => nav('/history')} />
+      <div className="gap-14" style={{ marginBottom: 18 }}>
+        {PANEL_SECTIONS.map((section) => (
+          <NutrientSection key={section.title} title={section.title} items={section.items} rowMap={rowMap} />
+        ))}
       </div>
 
       {/* Water + Score row */}
@@ -245,23 +251,46 @@ function nutrientExamples(key) {
   })[key] || 'varied fruit, vegetables, legumes, nuts, seeds, dairy, or fortified foods'
 }
 
-// separate to access store hook cleanly
-function NutrientTile({ row }) {
-  if (!row) return null
-  const n = NUTRIENT_MAP[row.key]
-  const toneColor = row.status === 'high' ? 'var(--green-600)' : row.status === 'mid' ? 'var(--amber)' : 'var(--orange)'
+function NutrientSection({ title, items, rowMap }) {
   return (
-    <div className="card" style={{ padding: 14 }}>
-      <div className="row" style={{ marginBottom: 8 }}>
-        <div className={`icon-circle sm ${row.status === 'low' ? 'orange' : row.status === 'mid' ? 'amber' : ''}`} style={{ fontSize: 16 }}>{n.icon}</div>
-        <span className="h3" style={{ fontSize: 14 }}>{n.label}</span>
+    <div className="card">
+      <div className="between" style={{ marginBottom: 12 }}>
+        <div className="h3">{title}</div>
+        <span className="note">{items.length} tracked</span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
-        <span className="h2" style={{ fontSize: 22, color: toneColor }}>{fmt(row.value)}</span>
-        <span className="note">{n.unit}</span>
+      <div className="nutrient-panel-grid">
+        {items.map((n) => <NutrientPanelCard key={n.key} row={rowMap[n.key]} nutrient={n} />)}
       </div>
-      <div className="note" style={{ marginBottom: 6 }}>Goal: {fmt(row.target)}{n.unit}</div>
-      <Bar value={row.pct} thin />
+    </div>
+  )
+}
+
+function NutrientPanelCard({ row, nutrient }) {
+  if (!row) return null
+  const isCap = row.isCap
+  const tone = row.noTarget
+    ? 'good'
+    : isCap
+    ? row.rawPct > 100 ? 'low' : 'good'
+    : row.status === 'high' ? 'good' : row.status === 'mid' ? 'mid' : 'low'
+  const toneColor = tone === 'good' ? 'var(--green-600)' : tone === 'mid' ? 'var(--amber)' : 'var(--orange)'
+  const label = row.noTarget ? 'Tracked' : isCap ? 'Limit' : 'Target'
+  return (
+    <div className="nutrient-panel-card">
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div className={`icon-circle sm ${tone === 'low' ? 'orange' : tone === 'mid' ? 'amber' : ''}`} style={{ fontSize: 16 }}>{nutrient.icon}</div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="h3 nutrient-name">{nutrient.label}</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 3, marginTop: 3 }}>
+            <span style={{ fontWeight: 800, color: toneColor }}>{fmt(row.value)}</span>
+            <span className="note">{nutrient.unit}</span>
+          </div>
+        </div>
+      </div>
+      <div className="note" style={{ margin: '8px 0 6px' }}>
+        {row.noTarget ? label : `${label}: ${fmt(row.target)}${nutrient.unit}`}
+      </div>
+      <Bar value={row.pct} tone={tone} thin />
       <div className="note" style={{ marginTop: 4, color: toneColor, fontWeight: 700 }}>{row.rawPct}%</div>
     </div>
   )

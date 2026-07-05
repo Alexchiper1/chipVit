@@ -20,7 +20,7 @@ function defaultSettings() {
 }
 
 function emptyDay() {
-  return { logs: [], water: 0, notes: '' }
+  return { logs: [], water: 0, cigarettes: 0, vapePuffs: 0, snus: 0, notes: '' }
 }
 
 const StoreContext = createContext(null)
@@ -85,6 +85,10 @@ export function StoreProvider({ children }) {
       },
       addWater(amount, date = todayKey()) {
         mutateDay(date, (day) => ({ ...day, water: Math.max(0, Math.round((day.water + amount) * 10) / 10) }))
+      },
+      setNicotine(kind, n, date = todayKey()) {
+        if (!['cigarettes', 'vapePuffs', 'snus'].includes(kind)) return
+        mutateDay(date, (day) => ({ ...day, [kind]: Math.max(0, Math.round(Number(n) || 0)) }))
       },
       seedDemo() {
         setState(() => buildDemoState())
@@ -156,6 +160,9 @@ function buildDemoState() {
     days[key] = {
       logs: logsFrom(meals[(6 - i) % meals.length]),
       water: 1.2 + ((6 - i) % 4) * 0.35,
+      cigarettes: i === 2 ? 3 : 0,
+      vapePuffs: i === 1 ? 45 : 0,
+      snus: i === 3 ? 2 : 0,
       notes: '',
     }
   }

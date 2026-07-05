@@ -32,9 +32,10 @@ export default function LogFood() {
 
   function addToday() {
     if (!items?.length) return
+    const currentDay = store.getDay()
     store.addLogs(items)
-    const updatedTotals = sumNutrients([...store.getDay().logs, ...items])
-    setNextMeal(recommend(updatedTotals, profile, 1)[0])
+    const updatedTotals = sumNutrients([...currentDay.logs, ...items])
+    setNextMeal(recommend(updatedTotals, profile, 1, { ...currentDay, logs: [...currentDay.logs, ...items] })[0])
     setAdded(true)
   }
 

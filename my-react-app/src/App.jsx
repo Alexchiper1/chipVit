@@ -9,6 +9,7 @@ import Recommendations from './pages/Recommendations'
 import History from './pages/History'
 import Medical from './pages/Medical'
 import Dietary from './pages/Dietary'
+import Nicotine from './pages/Nicotine'
 import Settings from './pages/Settings'
 import ProfileHub from './pages/ProfileHub'
 
@@ -33,6 +34,7 @@ function AppRoutes() {
       <Route path="/history" element={<Protected><History /></Protected>} />
       <Route path="/medical" element={<Protected><Medical /></Protected>} />
       <Route path="/dietary" element={<Protected><Dietary /></Protected>} />
+      <Route path="/nicotine" element={<Protected><Nicotine /></Protected>} />
       <Route path="/settings" element={<Protected><Settings /></Protected>} />
       <Route path="/profile" element={<Protected><ProfileHub /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -379,6 +379,45 @@ export const FOODS = [
       calcium: 350, iron: 5.4, magnesium: 30, zinc: 0.8, potassium: 121, vitB9: 15,
     },
   },
+  {
+    id: 'coffee',
+    name: 'Coffee',
+    emoji: '☕',
+    aliases: ['coffee', 'black coffee', 'americano'],
+    defaultPortion: { qty: 1, unit: 'cup' },
+    portions: { g: 1, cup: g(240), glass: g(240), serving: g(240), ml: 1 },
+    tags: [],
+    per100: {
+      calories: 1, protein: 0.1, carbs: 0, fat: 0, fibre: 0, sugar: 0, sodium: 2,
+      caffeine: 40, potassium: 49, magnesium: 3,
+    },
+  },
+  {
+    id: 'tea',
+    name: 'Tea',
+    emoji: '🍵',
+    aliases: ['tea', 'black tea', 'green tea'],
+    defaultPortion: { qty: 1, unit: 'cup' },
+    portions: { g: 1, cup: g(240), glass: g(240), serving: g(240), ml: 1 },
+    tags: [],
+    per100: {
+      calories: 1, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0, sodium: 1,
+      caffeine: 18, potassium: 37, manganese: 0.2,
+    },
+  },
+  {
+    id: 'energy_drink',
+    name: 'Energy Drink',
+    emoji: '🥤',
+    aliases: ['energy drink', 'red bull', 'monster'],
+    defaultPortion: { qty: 1, unit: 'can' },
+    portions: { g: 1, can: g(250), serving: g(250), ml: 1 },
+    tags: [],
+    per100: {
+      calories: 45, protein: 0, carbs: 11, fat: 0, fibre: 0, sugar: 10.5, addedSugar: 10.5, sodium: 40,
+      caffeine: 32, vitB3: 8, vitB6: 2, vitB12: 2,
+    },
+  },
 ]
 
 export const FOOD_MAP = Object.fromEntries(FOODS.map((f) => [f.id, f]))

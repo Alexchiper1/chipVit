@@ -80,6 +80,7 @@ export function scaleFood(food, qty, unit) {
   for (const n of NUTRIENTS) {
     nutrients[n.key] = Math.round(((food.per100[n.key] || 0) * factor) * 10) / 10
   }
+  enrichDerivedNutrients(nutrients, food, factor)
 
   const portionLabel = formatPortion(qty, unit, grams, food)
 
@@ -95,6 +96,52 @@ export function scaleFood(food, qty, unit) {
     portion: portionLabel,
     nutrients,
   }
+}
+
+function enrichDerivedNutrients(nutrients, food, factor) {
+  const explicit = food.per100 || {}
+  const setIfMissing = (key, per100Value) => {
+    if (explicit[key] != null || nutrients[key] > 0) return
+    nutrients[key] = Math.round((per100Value * factor) * 10) / 10
+  }
+  const setScaledIfMissing = (key, value) => {
+    if (explicit[key] != null || nutrients[key] > 0) return
+    nutrients[key] = Math.round(value * 10) / 10
+  }
+
+  setIfMissing('netCarbs', Math.max(0, (explicit.carbs || 0) - (explicit.fibre || 0)))
+
+  const fat = explicit.fat || 0
+  if (fat > 0) {
+    const tags = food.tags || []
+    const isFish = tags.includes('fish')
+    const isNuts = tags.includes('nuts') || food.id === 'pumpkin_seeds'
+    const isAvocado = food.id === 'avocado'
+    setIfMissing('saturatedFat', fat * (tags.includes('dairy') ? 0.6 : tags.includes('meat') ? 0.35 : 0.18))
+    setIfMissing('monoFat', fat * (isAvocado ? 0.65 : isNuts ? 0.45 : 0.35))
+    setIfMissing('polyFat', fat * (isNuts ? 0.35 : isFish ? 0.28 : 0.22))
+    setIfMissing('transFat', 0)
+    setIfMissing('omega3', fat * (isFish ? 0.18 : food.id === 'spinach' ? 0.02 : 0))
+    setIfMissing('omega6', fat * (isNuts || food.id === 'pumpkin_seeds' ? 0.25 : 0.05))
+  }
+
+  const tags = food.tags || []
+  if (tags.includes('egg')) setIfMissing('cholesterol', 372)
+  else if (tags.includes('meat') || tags.includes('fish')) setIfMissing('cholesterol', 70)
+  else if (tags.includes('dairy')) setIfMissing('cholesterol', 18)
+
+  setIfMissing('addedSugar', 0)
+  setIfMissing('vitD1', 0)
+  setIfMissing('vitD2', 0)
+  setIfMissing('vitD3', explicit.vitD || 0)
+  setScaledIfMissing('vitF', (nutrients.omega3 || 0) + (nutrients.omega6 || 0))
+  setIfMissing('vitG', explicit.vitB2 || 0)
+  setIfMissing('vitK1', explicit.vitK || 0)
+  setIfMissing('vitK2', tags.includes('dairy') ? 8 : 0)
+  setIfMissing('choline', tags.includes('egg') ? 294 : tags.includes('meat') || tags.includes('fish') ? 75 : 15)
+  setIfMissing('phosphorus', (explicit.protein || 0) * 12)
+  setIfMissing('chloride', (explicit.sodium || 0) * 1.5)
+  setIfMissing('alcohol', 0)
 }
 
 function formatPortion(qty, unit, grams, food) {
@@ -144,18 +191,20 @@ export function analyzeDay(totals, profile) {
   const rows = NUTRIENTS.filter((n) => n.key !== 'calories').map((n) => {
     const value = totals[n.key] || 0
     const target = targets[n.key]
-    const p = rawPct(value, target)
     const isCap = CAP_NUTRIENTS.includes(n.key)
+    const noTarget = !target && !isCap
+    const p = target ? rawPct(value, target) : isCap ? (value > 0 ? 101 : 0) : 100
     let status
-    if (isCap) status = p > 100 ? 'over' : 'ok'
+    if (noTarget) status = 'ok'
+    else if (isCap) status = p > 100 ? 'over' : 'ok'
     else if (p >= 85) status = 'high'
     else if (p >= 50) status = 'mid'
     else status = 'low'
-    return { ...n, value, target, pct: Math.min(100, p), rawPct: p, status, isCap }
+    return { ...n, value, target, pct: Math.min(100, p), rawPct: p, status, isCap, noTarget }
   })
 
-  const low = rows.filter((r) => !r.isCap && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
-  const high = rows.filter((r) => !r.isCap && r.rawPct >= 85)
+  const low = rows.filter((r) => !r.isCap && !r.noTarget && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
+  const high = rows.filter((r) => !r.isCap && !r.noTarget && r.rawPct >= 85)
   const over = rows.filter((r) => r.isCap && r.rawPct > 100)
   return { rows, low, high, over, targets }
 }
@@ -163,7 +212,7 @@ export function analyzeDay(totals, profile) {
 // Overall daily "score" 0-100 based on coverage + balance.
 export function dayScore(totals, profile) {
   const { rows } = analyzeDay(totals, profile)
-  const tracked = rows.filter((r) => !r.isCap)
+  const tracked = rows.filter((r) => !r.isCap && !r.noTarget)
   if (tracked.length === 0) return 0
   const avg = tracked.reduce((s, r) => s + Math.min(100, r.rawPct), 0) / tracked.length
   // gentle curve so a partial day still feels rewarding
@@ -308,11 +357,12 @@ const MEAL_CANDIDATES = [
 ]
 
 // Score each candidate against the day's missing nutrients.
-export function recommend(totals, profile, limit = 4) {
-  const { low, high, targets } = analyzeDay(totals, profile)
+export function recommend(totals, profile, limit = 4, day = {}) {
+  const { low, high } = analyzeDay(totals, profile)
   const lowKeys = low.map((r) => r.key)
   const highKeys = high.map((r) => r.key)
   const proteinHigh = highKeys.includes('protein')
+  const nicotineLoad = nicotineScore(day)
 
   const scored = MEAL_CANDIDATES.map((meal) => {
     // build combined nutrient contribution for tag/conflict checks
@@ -338,6 +388,14 @@ export function recommend(totals, profile, limit = 4) {
     if (conditions.includes('high_bp') && nut.sodium > 400) { warnings.push('Higher in sodium — go easy on added salt.'); score -= 3 }
     if (conditions.includes('diabetes') && nut.sugar > 18) { warnings.push('Naturally higher in sugar — balance with protein or fibre.'); score -= 2 }
     if ((conditions.includes('low_iron') || conditions.includes('anaemia')) && helps.includes('iron')) score += 4
+    if (nicotineLoad > 0) {
+      const antioxidantBoosts = meal.boosts.filter((b) => ['vitC', 'vitA', 'vitE', 'vitK', 'fibre'].includes(b))
+      score += antioxidantBoosts.length * Math.min(5, nicotineLoad)
+      if (meal.boosts.includes('vitC')) score += Math.min(8, nicotineLoad * 2)
+      if (antioxidantBoosts.length) {
+        warnings.push('Nicotine logged today — vitamin C and antioxidant-rich foods are prioritised. Reducing or stopping nicotine is still the best step.')
+      }
+    }
 
     return { meal, tags, check, score, helps: helps.length ? helps : meal.boosts.slice(0, 3), warnings }
   })
@@ -357,6 +415,13 @@ export function recommend(totals, profile, limit = 4) {
     warnings: s.warnings,
     nutrientLabels: s.helps.map((k) => NUTRIENT_MAP[k]?.label || k),
   }))
+}
+
+function nicotineScore(day = {}) {
+  const cigarettes = Number(day.cigarettes) || 0
+  const vapePuffs = Number(day.vapePuffs) || 0
+  const snus = Number(day.snus) || 0
+  return cigarettes * 2 + Math.ceil(vapePuffs / 20) + snus * 2
 }
 
 function combinedNutrients(foodIds) {

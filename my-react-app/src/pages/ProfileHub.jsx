@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/setup', icon: 'user', title: 'Edit Profile', desc: 'Name, age, body metrics' },
   { to: '/dietary', icon: 'leaf', title: 'Dietary & Religion', desc: 'Preferences and allergies' },
   { to: '/medical', icon: 'medical', title: 'Medical Conditions', desc: 'For safer recommendations' },
+  { to: '/nicotine', icon: 'wind', title: 'Nicotine Tracker', desc: 'Cigarettes, vape puffs, snus, and nutrition support' },
   { to: '/settings', icon: 'gear', title: 'Settings', desc: 'Notifications, units, privacy' },
 ]
 

@@ -62,12 +62,13 @@ export default function History() {
             const isSel = k === selected
             const isToday = k === key(new Date())
             return (
-              <button key={i} className="cal-cell" onClick={() => setSelected(k)} style={{
-                background: isSel ? 'var(--green-700)' : isToday ? 'var(--green-50)' : 'transparent',
-                color: isSel ? '#fff' : cell.getMonth() === cursor.getMonth() ? 'var(--ink)' : 'var(--muted)',
-              }}>
-                {cell.getDate()}
-                {has && <span className="cal-dot" style={{ background: isSel ? '#fff' : 'var(--green-500)' }} />}
+              <button
+                key={i}
+                className={`cal-cell ${isSel ? 'selected' : ''} ${isToday ? 'today' : ''} ${cell.getMonth() === cursor.getMonth() ? '' : 'muted'}`}
+                onClick={() => setSelected(k)}
+              >
+                <span className="cal-date">{cell.getDate()}</span>
+                {has && <span className="cal-dot" />}
               </button>
             )
           })}

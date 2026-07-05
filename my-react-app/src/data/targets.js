@@ -5,9 +5,18 @@ const BASE_TARGETS = {
   calories: 2000,
   protein: 60,
   carbs: 260,
+  netCarbs: 230,
   fat: 70,
+  saturatedFat: 20,
+  monoFat: 25,
+  polyFat: 15,
+  transFat: 0.5,
+  omega3: 1.6,
+  omega6: 12,
   fibre: 30,
   sugar: 50, // upper guide
+  addedSugar: 30, // upper guide
+  cholesterol: 300, // upper guide
   sodium: 2300, // upper guide
   vitA: 800,
   vitB1: 1.2,
@@ -20,13 +29,32 @@ const BASE_TARGETS = {
   vitB12: 2.4,
   vitC: 90,
   vitD: 15,
+  vitD1: 0,
+  vitD2: 7.5,
+  vitD3: 7.5,
   vitE: 15,
+  vitF: 13.6,
+  vitG: 1.3,
   vitK: 120,
+  vitK1: 90,
+  vitK2: 30,
+  choline: 450,
   iron: 14,
   calcium: 1000,
   magnesium: 400,
   zinc: 11,
   potassium: 3500,
+  phosphorus: 700,
+  selenium: 55,
+  copper: 0.9,
+  manganese: 2.3,
+  iodine: 150,
+  chromium: 35,
+  molybdenum: 45,
+  chloride: 2300,
+  fluoride: 4,
+  caffeine: 400, // upper guide
+  alcohol: 0, // no recommended intake
 }
 
 // Mifflin-St Jeor BMR -> TDEE for calorie target.
@@ -42,7 +70,7 @@ function calorieTarget(profile) {
 }
 
 // Nutrients considered "upper limit" style (lower is better / cap).
-export const CAP_NUTRIENTS = ['sugar', 'sodium']
+export const CAP_NUTRIENTS = ['sugar', 'addedSugar', 'saturatedFat', 'transFat', 'cholesterol', 'sodium', 'caffeine', 'alcohol']
 
 export function getTargets(profile = {}) {
   const t = { ...BASE_TARGETS }
@@ -65,7 +93,11 @@ export function getTargets(profile = {}) {
   if (conditions.includes('vit_d_deficiency')) t.vitD = 25
   if (conditions.includes('high_bp')) t.sodium = 1500
   if (conditions.includes('diabetes')) t.sugar = 30
-  if (conditions.includes('high_cholesterol')) t.fat = 55
+  if (conditions.includes('high_cholesterol')) {
+    t.fat = 55
+    t.saturatedFat = 13
+    t.cholesterol = 200
+  }
   if (conditions.includes('kidney')) t.potassium = 2500
 
   return t

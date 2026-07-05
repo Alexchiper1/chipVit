@@ -244,6 +244,46 @@ a {
   box-shadow: none;
 }
 
+.nutrient-panel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.nutrient-panel-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  background: #fff;
+}
+
+.nutrient-name {
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 900px) {
+  .nutrient-panel-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .nutrient-panel-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .nutrient-panel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .rec-card {
   position: relative;
   padding-right: 72px;
@@ -264,6 +304,13 @@ a {
 
 .rec-save svg {
   overflow: visible;
+}
+
+@media (max-width: 520px) {
+  .nicotine-grid,
+  .nicotine-food-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---------- Buttons ---------- */
@@ -796,12 +843,30 @@ a {
 .cal-cell {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 999px;
   font-size: 13.5px;
   font-weight: 600;
   display: grid;
   place-items: center;
   transition: background 0.12s ease;
+  color: var(--ink);
+}
+.cal-cell.muted {
+  color: var(--muted);
+}
+.cal-cell.today .cal-date {
+  background: var(--green-50);
+  color: var(--green-700);
+}
+.cal-cell.selected .cal-date {
+  background: var(--green-700);
+  color: #fff;
+}
+.cal-date {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
 }
 .cal-dot {
   position: absolute;
@@ -811,6 +876,41 @@ a {
   width: 5px;
   height: 5px;
   border-radius: 999px;
+  background: var(--green-500);
+}
+.cal-cell.selected .cal-dot {
+  background: #fff;
+}
+
+@media (min-width: 900px) {
+  .cal-grid {
+    gap: 10px;
+  }
+
+  .grid-7-head {
+    margin-bottom: 12px;
+  }
+
+  .cal-cell {
+    aspect-ratio: auto;
+    min-height: 58px;
+    border-radius: 16px;
+    font-size: 14px;
+  }
+
+  .cal-date {
+    width: 42px;
+    height: 36px;
+    border-radius: 14px;
+  }
+
+  .cal-cell:hover {
+    background: var(--green-50) !important;
+  }
+
+  .cal-dot {
+    bottom: 10px;
+  }
 }
 
 .text-green {

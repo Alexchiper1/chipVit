@@ -33,6 +33,8 @@ const PATHS = {
   water: <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" />,
   walk: <><circle cx="13" cy="4" r="1.6" /><path d="M11 8l3 2 1 4M11 8l-2 5 2 6M14 14l3 2" /></>,
   book: <><path d="M4 5a2 2 0 0 1 2-2h5v16H6a2 2 0 0 0-2 2V5Z" /><path d="M20 5a2 2 0 0 0-2-2h-5v16h5a2 2 0 0 1 2 2V5Z" /></>,
+  cigarette: <><rect x="3" y="12" width="15" height="4" rx="1" /><path d="M20 6c0 2-2 2-2 4M21 16v-1" /></>,
+  box: <><path d="M4 8l8-4 8 4-8 4-8-4Z" /><path d="M4 8v8l8 4 8-4V8" /><path d="M12 12v8" /></>,
   wind: <path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h14a2.5 2.5 0 1 1-2.5 2.5M3 16h8" />,
   trophy: <><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z" /><path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3M9 20h6M10 16h4v4h-4z" /></>,
   arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
