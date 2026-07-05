@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react'
-import { parseMeal, sumNutrients } from './ai'
+import { sumNutrients } from './ai'
+import { searchFallbackFoods } from '../data/foodDatabase'
+import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser'
+import { availableNutrients, scaleNutrients } from '../utils/nutrientMapper'
 
 const KEY = 'simplevit_state_v1'
 
@@ -125,10 +128,27 @@ function dateOffset(daysAgo) {
 }
 
 function logsFrom(text) {
-  return parseMeal(text).map((it, i) => ({
-    ...it,
-    loggedAt: new Date(Date.now() - i * 3600_000).toISOString(),
-  }))
+  return parseFoodInput(text).map((part, i) => {
+    const food = searchFallbackFoods(part.query)[0]
+    if (!food) return null
+    const defaultGrams = food.defaultGrams || inferDefaultGrams(food, part.original)
+    const grams = part.quantity?.implicitServing ? part.quantity.amount * defaultGrams : part.grams || defaultGrams
+    const nutrients = scaleNutrients(food.nutrientsPer100g, grams)
+    return {
+      id: `${food.id}_${i}`,
+      foodId: food.id,
+      name: food.name,
+      emoji: '🍽️',
+      tags: food.tags,
+      grams: Math.round(grams),
+      portion: `${Math.round(grams)} g`,
+      nutrients,
+      availableNutrients: availableNutrients(nutrients),
+      source: food.source,
+      sourceLabel: 'Nutrition data from local fallback estimates.',
+      loggedAt: new Date(Date.now() - i * 3600_000).toISOString(),
+    }
+  }).filter(Boolean)
 }
 
 function buildDemoState() {

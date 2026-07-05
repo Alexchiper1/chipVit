@@ -1,6 +1,8 @@
-import { FOODS, FOOD_MAP, ALIAS_INDEX } from '../data/foods'
+import { ALIAS_INDEX } from '../data/foods'
+import { FALLBACK_FOODS } from '../data/foodDatabase'
 import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients'
 import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets'
+import { scaleNutrients } from '../utils/nutrientMapper'
 
 /* ============================================================
    FOOD PARSING  — "200g chicken breast and 1 cup of rice"
@@ -176,12 +178,19 @@ export function parseMeal(input) {
 
 export function sumNutrients(logItems) {
   const totals = emptyTotals()
+  const available = {}
+  for (const n of NUTRIENTS) available[n.key] = logItems.length === 0
   for (const item of logItems) {
     for (const n of NUTRIENTS) {
-      totals[n.key] += item.nutrients[n.key] || 0
+      const value = item.nutrients?.[n.key]
+      if (value != null) {
+        totals[n.key] += value
+        available[n.key] = true
+      }
     }
   }
   for (const k in totals) totals[k] = Math.round(totals[k] * 10) / 10
+  totals.__available = available
   return totals
 }
 
@@ -190,6 +199,7 @@ export function analyzeDay(totals, profile) {
   const targets = getTargets(profile)
   const rows = NUTRIENTS.filter((n) => n.key !== 'calories').map((n) => {
     const value = totals[n.key] || 0
+    const unavailable = totals.__available && !totals.__available[n.key]
     const target = targets[n.key]
     const isCap = CAP_NUTRIENTS.includes(n.key)
     const noTarget = !target && !isCap
@@ -200,19 +210,19 @@ export function analyzeDay(totals, profile) {
     else if (p >= 85) status = 'high'
     else if (p >= 50) status = 'mid'
     else status = 'low'
-    return { ...n, value, target, pct: Math.min(100, p), rawPct: p, status, isCap, noTarget }
+    return { ...n, value: unavailable ? null : value, target, pct: Math.min(100, p), rawPct: p, status, isCap, noTarget, unavailable }
   })
 
-  const low = rows.filter((r) => !r.isCap && !r.noTarget && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
-  const high = rows.filter((r) => !r.isCap && !r.noTarget && r.rawPct >= 85)
-  const over = rows.filter((r) => r.isCap && r.rawPct > 100)
+  const low = rows.filter((r) => !r.unavailable && !r.isCap && !r.noTarget && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
+  const high = rows.filter((r) => !r.unavailable && !r.isCap && !r.noTarget && r.rawPct >= 85)
+  const over = rows.filter((r) => !r.unavailable && r.isCap && r.rawPct > 100)
   return { rows, low, high, over, targets }
 }
 
 // Overall daily "score" 0-100 based on coverage + balance.
 export function dayScore(totals, profile) {
   const { rows } = analyzeDay(totals, profile)
-  const tracked = rows.filter((r) => !r.isCap && !r.noTarget)
+  const tracked = rows.filter((r) => !r.unavailable && !r.isCap && !r.noTarget)
   if (tracked.length === 0) return 0
   const avg = tracked.reduce((s, r) => s + Math.min(100, r.rawPct), 0) / tracked.length
   // gentle curve so a partial day still feels rewarding
@@ -241,7 +251,7 @@ export function buildSummary(totals, profile) {
     s += `You've already had plenty of ${listJoin(highNames)}. `
   }
   if (lowNames.length) {
-    const suggestFruit = low.some((r) => ['vitC', 'vitA', 'fibre', 'vitB9'].includes(r.key))
+    const suggestFruit = low.some((r) => ['vitaminC', 'vitaminA', 'fibre', 'vitaminB9'].includes(r.key))
     s += suggestFruit
       ? `Your next meal can be lighter and include fruit or vegetables to fill the gaps.`
       : `Aim your next meal at those nutrients to round out the day.`
@@ -306,37 +316,37 @@ export function checkFood(tags = [], profile = {}) {
 const MEAL_CANDIDATES = [
   {
     name: 'Orange + Greek yoghurt + oats', emoji: '🍊', portion: '1 bowl (about 250g)',
-    foods: ['orange', 'yoghurt', 'oats'], boosts: ['vitC', 'fibre', 'calcium'],
+    foods: ['orange', 'greek_yoghurt', 'oats'], boosts: ['vitaminC', 'fibre', 'calcium'],
     reason: 'Boosts vitamin C, fibre, and calcium to support immunity and digestion — without adding more meat.',
   },
   {
     name: 'Spinach + banana smoothie', emoji: '🥬', portion: '1 glass (about 300ml)',
-    foods: ['spinach', 'banana', 'milk'], boosts: ['iron', 'vitA', 'vitB9', 'potassium'],
+    foods: ['spinach', 'banana', 'milk'], boosts: ['iron', 'vitaminA', 'vitaminB9', 'potassium'],
     reason: 'Supports energy, eye health, and cell function with iron, vitamin A, and folate.',
   },
   {
     name: 'Avocado toast + berries', emoji: '🥑', portion: '1 plate',
-    foods: ['avocado', 'bread'], boosts: ['fat', 'fibre', 'vitE', 'vitK'],
+    foods: ['avocado', 'bread'], boosts: ['fat', 'fibre', 'vitaminE', 'vitaminK'],
     reason: 'Provides lasting energy, supports heart health, and adds antioxidants.',
   },
   {
     name: 'Lentil & spinach bowl', emoji: '🫘', portion: '1 bowl (about 300g)',
-    foods: ['lentils', 'spinach'], boosts: ['iron', 'fibre', 'protein', 'vitB9'],
+    foods: ['lentils', 'spinach'], boosts: ['iron', 'fibre', 'protein', 'vitaminB9'],
     reason: 'Plant-based iron and fibre. Pair with the vitamin C to help your body absorb the iron.',
   },
   {
     name: 'Kiwi + almonds snack', emoji: '🥝', portion: '2 kiwi + small handful',
-    foods: ['kiwi', 'almonds'], boosts: ['vitC', 'vitE', 'magnesium', 'fibre'],
+    foods: ['kiwi', 'almonds'], boosts: ['vitaminC', 'vitaminE', 'magnesium', 'fibre'],
     reason: 'A light snack rich in vitamin C and vitamin E to top up antioxidants.',
   },
   {
     name: 'Salmon + broccoli', emoji: '🐠', portion: '1 fillet + 1 cup',
-    foods: ['salmon', 'broccoli'], boosts: ['vitD', 'protein', 'vitK', 'vitC'],
+    foods: ['salmon', 'broccoli'], boosts: ['vitaminD', 'protein', 'vitaminK', 'vitaminC'],
     reason: 'Vitamin D and quality protein with vitamin-K-rich greens.',
   },
   {
     name: 'Broccoli + sweet potato', emoji: '🥦', portion: '1 plate',
-    foods: ['broccoli', 'sweet_potato'], boosts: ['vitA', 'vitC', 'fibre', 'potassium'],
+    foods: ['broccoli', 'sweet_potatoes'], boosts: ['vitaminA', 'vitaminC', 'fibre', 'potassium'],
     reason: 'A colourful plate loaded with vitamin A, vitamin C, and fibre.',
   },
   {
@@ -346,33 +356,68 @@ const MEAL_CANDIDATES = [
   },
   {
     name: 'Carrot & orange plate', emoji: '🥕', portion: '2 carrots + 1 orange',
-    foods: ['carrot', 'orange'], boosts: ['vitA', 'vitC', 'fibre'],
+    foods: ['carrots', 'orange'], boosts: ['vitaminA', 'vitaminC', 'fibre'],
     reason: 'A crunchy, low-calorie way to boost vitamin A and vitamin C.',
   },
   {
     name: 'Bean & tofu salad', emoji: '🥗', portion: '1 bowl',
-    foods: ['beans', 'tofu', 'spinach'], boosts: ['protein', 'iron', 'calcium', 'fibre'],
+    foods: ['kidney_beans', 'tofu', 'spinach'], boosts: ['protein', 'iron', 'calcium', 'fibre'],
     reason: 'Plant protein with iron and calcium — filling without red meat.',
   },
   {
     name: 'Salmon + sweet potato + broccoli', emoji: '🐠', portion: '1 plate',
-    foods: ['salmon', 'sweet_potato', 'broccoli'], boosts: ['omega3', 'vitD3', 'vitB12', 'vitC', 'potassium'],
+    foods: ['salmon', 'sweet_potatoes', 'broccoli'], boosts: ['omega3', 'EPA', 'DHA', 'vitaminD', 'vitaminB12', 'vitaminC', 'potassium'],
     reason: 'Covers omega-3, vitamin D, B12, potassium, and vitamin C with a nutrient-dense plate.',
   },
   {
     name: 'Eggs + yoghurt + orange', emoji: '🥚', portion: '2 eggs + 1 pot + 1 orange',
-    foods: ['egg', 'yoghurt', 'orange'], boosts: ['choline', 'vitB12', 'vitB2', 'vitD3', 'vitC', 'calcium'],
+    foods: ['eggs', 'greek_yoghurt', 'orange'], boosts: ['choline', 'vitaminB12', 'vitaminB2', 'vitaminD', 'vitaminC', 'calcium'],
     reason: 'Useful for choline, B vitamins, vitamin D, calcium, and vitamin C.',
   },
   {
     name: 'Oats + pumpkin seeds + banana', emoji: '🥣', portion: '1 bowl',
-    foods: ['oats', 'pumpkin_seeds', 'banana'], boosts: ['magnesium', 'zinc', 'vitB1', 'fibre', 'potassium'],
+    foods: ['oats', 'pumpkin_seeds', 'banana'], boosts: ['magnesium', 'zinc', 'vitaminB1', 'fibre', 'potassium'],
     reason: 'A mineral-rich bowl for magnesium, zinc, fibre, potassium, and B vitamins.',
   },
   {
     name: 'Tofu + broccoli rice bowl', emoji: '🍚', portion: '1 bowl',
-    foods: ['tofu', 'broccoli', 'rice_white'], boosts: ['calcium', 'iron', 'vitC', 'vitK1', 'protein'],
+    foods: ['tofu', 'broccoli', 'white_rice'], boosts: ['calcium', 'iron', 'vitaminC', 'vitaminK', 'protein'],
     reason: 'Plant protein with calcium, iron, vitamin C, and vitamin K-rich vegetables.',
+  },
+  {
+    name: 'Sardines + wholegrain toast', emoji: '🐟', portion: '1 plate',
+    foods: ['sardines', 'bread'], boosts: ['omega3', 'EPA', 'DHA', 'vitaminD', 'vitaminB12', 'calcium'],
+    reason: 'Strong omega-3, EPA, DHA, vitamin D, B12, and calcium support from oily fish.',
+  },
+  {
+    name: 'Mackerel + potatoes + greens', emoji: '🐟', portion: '1 plate',
+    foods: ['mackerel', 'potatoes', 'spinach'], boosts: ['omega3', 'EPA', 'DHA', 'vitaminD', 'vitaminK', 'potassium'],
+    reason: 'Oily fish plus greens helps omega-3, vitamin D, potassium, and vitamin K.',
+  },
+  {
+    name: 'Chia, flax + yoghurt bowl', emoji: '🌱', portion: '1 bowl',
+    foods: ['chia_seeds', 'flax_seeds', 'greek_yoghurt'], boosts: ['omega3', 'ALA', 'fibre', 'calcium', 'magnesium'],
+    reason: 'Plant omega-3 ALA, fibre, magnesium, and calcium in a compact bowl.',
+  },
+  {
+    name: 'Walnuts + berries snack', emoji: '🫐', portion: '1 snack bowl',
+    foods: ['walnuts', 'blueberries'], boosts: ['omega3', 'ALA', 'fibre', 'manganese', 'vitaminK'],
+    reason: 'Plant omega-3 from walnuts with fibre and antioxidant-rich berries.',
+  },
+  {
+    name: 'Beef liver + peppers', emoji: '🥩', portion: '1 small plate',
+    foods: ['beef_liver', 'peppers'], boosts: ['iron', 'vitaminB12', 'vitaminA', 'copper', 'vitaminC'],
+    reason: 'Very rich in iron and B12, paired with vitamin C peppers to support iron absorption.',
+  },
+  {
+    name: 'Fortified cereal + milk', emoji: '🥣', portion: '1 bowl',
+    foods: ['fortified_cereal', 'milk'], boosts: ['vitaminD', 'vitaminB12', 'iron', 'calcium', 'vitaminB9'],
+    reason: 'A practical option for vitamin D, B vitamins, iron, and calcium when fortified foods fit.',
+  },
+  {
+    name: 'Strawberries + kiwi + orange', emoji: '🍓', portion: '1 fruit bowl',
+    foods: ['strawberries', 'kiwi', 'orange'], boosts: ['vitaminC', 'fibre', 'potassium'],
+    reason: 'High vitamin C fruit bowl with fibre and potassium.',
   },
 ]
 
@@ -384,11 +429,11 @@ export function recommend(totals, profile, limit = 4, day = {}) {
   const nicotineLoad = nicotineScore(day)
   const scoringLow = [...low]
   if (nicotineLoad > 0) {
-    const vitC = rows.find((r) => r.key === 'vitC')
+    const vitC = rows.find((r) => r.key === 'vitaminC')
     if (vitC) {
       const target = vitC.target + 35
-      const pct = rawPct(totals.vitC || 0, target)
-      if (pct < 85 && !scoringLow.some((r) => r.key === 'vitC')) {
+      const pct = rawPct(totals.vitaminC || 0, target)
+      if (pct < 85 && !scoringLow.some((r) => r.key === 'vitaminC')) {
         scoringLow.push({ ...vitC, target, rawPct: pct, pct: Math.min(100, pct), status: pct >= 50 ? 'mid' : 'low' })
       }
     }
@@ -396,7 +441,7 @@ export function recommend(totals, profile, limit = 4, day = {}) {
 
   const scored = MEAL_CANDIDATES.map((meal) => {
     // build combined nutrient contribution for tag/conflict checks
-    const tags = [...new Set(meal.foods.flatMap((fid) => FOOD_MAP[fid]?.tags || []))]
+    const tags = [...new Set(meal.foods.flatMap((fid) => getFallbackFood(fid)?.tags || []))]
     const check = checkFood(tags, profile)
 
     let score = 0
@@ -421,8 +466,8 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     })
 
     // avoid piling on nutrients already high (esp. protein)
-    if (proteinHigh && meal.boosts.includes('protein') && tags.some((t) => ['meat', 'beef', 'poultry'].includes(t))) {
-      score -= 6
+    if (proteinHigh && tags.some((t) => ['meat', 'beef', 'poultry'].includes(t))) {
+      score -= 12
     }
     // medical safety adjustments
     const conditions = profile.conditions || []
@@ -440,8 +485,8 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     if (nicotineLoad > 0) {
       const antioxidantScore = antioxidantContribution(nut)
       score += Math.min(40, antioxidantScore * nicotineLoad)
-      if ((nut.vitC || 0) > 10) helps.add('vitC')
-      const antioxidantKeys = ['vitA', 'vitE', 'vitK', 'vitK1', 'selenium', 'zinc', 'fibre']
+      if ((nut.vitaminC || 0) > 10) helps.add('vitaminC')
+      const antioxidantKeys = ['vitaminA', 'vitaminE', 'vitaminK', 'selenium', 'zinc', 'fibre']
       antioxidantKeys.forEach((key) => {
         if ((nut[key] || 0) > 0) helps.add(key)
       })
@@ -481,13 +526,17 @@ function nicotineScore(day = {}) {
 function combinedNutrients(foodIds) {
   const t = emptyTotals()
   foodIds.forEach((fid) => {
-    const f = FOOD_MAP[fid]
+    const f = getFallbackFood(fid)
     if (!f) return
-    const portion = scaleFood(f, f.defaultPortion.qty, f.defaultPortion.unit)
-    for (const n of NUTRIENTS) t[n.key] += portion.nutrients[n.key] || 0
+    const nutrients = scaleNutrients(f.nutrientsPer100g, f.defaultGrams || 100)
+    for (const n of NUTRIENTS) t[n.key] += nutrients[n.key] || 0
   })
   for (const k in t) t[k] = Math.round(t[k] * 10) / 10
   return t
+}
+
+function getFallbackFood(id) {
+  return FALLBACK_FOODS.find((food) => food.id === id)
 }
 
 function recommendedPortion(meal, totals, profile) {
@@ -498,7 +547,7 @@ function recommendedPortion(meal, totals, profile) {
   const desiredCalories = clamp(remainingCalories ? remainingCalories * 0.35 : targets.calories * 0.12, 180, 560)
   const scale = clamp(desiredCalories / mealCalories, 0.65, 1.35)
   const parts = meal.foods.map((fid) => {
-    const food = FOOD_MAP[fid]
+    const food = getFallbackFood(fid)
     if (!food) return null
     return formatServingPart(food, scale)
   }).filter(Boolean)
@@ -506,14 +555,8 @@ function recommendedPortion(meal, totals, profile) {
 }
 
 function formatServingPart(food, scale) {
-  const { qty, unit } = food.defaultPortion
-  const scaledQty = qty * scale
-  if (unit === 'g') return `${roundServing(scaledQty)}g ${food.name.toLowerCase()}`
-  if (unit === 'ml') return `${roundServing(scaledQty)}ml ${food.name.toLowerCase()}`
-  if (unit === 'cup') return `${roundServing(scaledQty, 0.25)} cup ${food.name.toLowerCase()}`
-  if (unit === 'egg') return `${Math.max(1, Math.round(scaledQty))} ${food.name.toLowerCase()}`
-  if (unit === 'medium') return `${Math.max(1, Math.round(scaledQty))} ${food.name.toLowerCase()}`
-  return `${roundServing(scaledQty, 0.5)} ${unit} ${food.name.toLowerCase()}`
+  const grams = roundServing((food.defaultGrams || 100) * scale)
+  return `${grams}g ${food.name.toLowerCase()}`
 }
 
 function roundServing(value, step = 5) {
@@ -527,10 +570,10 @@ function clamp(value, min, max) {
 
 function antioxidantContribution(nut) {
   return (
-    rawPct(nut.vitC || 0, 90) * 0.35 +
-    rawPct(nut.vitA || 0, 800) * 0.12 +
-    rawPct(nut.vitE || 0, 15) * 0.2 +
-    rawPct((nut.vitK || 0) + (nut.vitK1 || 0), 120) * 0.08 +
+    rawPct(nut.vitaminC || 0, 90) * 0.35 +
+    rawPct(nut.vitaminA || 0, 800) * 0.12 +
+    rawPct(nut.vitaminE || 0, 15) * 0.2 +
+    rawPct(nut.vitaminK || 0, 120) * 0.08 +
     rawPct(nut.selenium || 0, 55) * 0.1 +
     rawPct(nut.zinc || 0, 11) * 0.08 +
     rawPct(nut.fibre || 0, 30) * 0.07

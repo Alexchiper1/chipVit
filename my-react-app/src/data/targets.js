@@ -1,92 +1,55 @@
 import { emptyTotals } from './nutrients'
 
-// Baseline recommended daily intake (roughly adult averages).
+// Adult reference targets. Personalised tweaks are applied in getTargets().
 const BASE_TARGETS = {
   calories: 2000,
   protein: 60,
-  carbs: 260,
-  netCarbs: 230,
+  carbohydrates: 260,
   fat: 70,
   saturatedFat: 20,
-  monoFat: 25,
-  polyFat: 15,
+  monounsaturatedFat: 25,
+  polyunsaturatedFat: 15,
   transFat: 0.5,
-  omega3: 1.6,
-  omega6: 12,
   fibre: 30,
-  sugar: 50, // upper guide
-  addedSugar: 30, // upper guide
-  cholesterol: 300, // upper guide
-  sodium: 2300, // upper guide
-  vitA: 800,
-  vitB1: 1.2,
-  vitB2: 1.3,
-  vitB3: 16,
-  vitB5: 5,
-  vitB6: 1.4,
-  vitB7: 30,
-  vitB9: 400,
-  vitB12: 2.4,
-  vitC: 90,
-  vitD: 15,
-  vitD1: 0,
-  vitD2: 7.5,
-  vitD3: 7.5,
-  vitE: 15,
-  vitF: 13.6,
-  vitG: 1.3,
-  vitK: 120,
-  vitK1: 90,
-  vitK2: 30,
+  sugar: 50,
+  sodium: 2300,
+  cholesterol: 300,
+  vitaminA: 800,
+  vitaminB1: 1.2,
+  vitaminB2: 1.3,
+  vitaminB3: 16,
+  vitaminB5: 5,
+  vitaminB6: 1.4,
+  vitaminB7: 30,
+  vitaminB9: 400,
+  vitaminB12: 2.4,
+  vitaminC: 90,
+  vitaminD: 15,
+  vitaminE: 15,
+  vitaminK: 120,
   choline: 450,
   iron: 14,
   calcium: 1000,
   magnesium: 400,
   zinc: 11,
-  potassium: 3500,
+  potassium: 3400,
   phosphorus: 700,
-  selenium: 55,
   copper: 0.9,
   manganese: 2.3,
+  selenium: 55,
   iodine: 150,
-  chromium: 35,
-  molybdenum: 45,
-  chloride: 2300,
-  fluoride: 4,
-  caffeine: 400, // upper guide
-  alcohol: 0, // no recommended intake
+  omega3: 1.6,
+  omega6: 12,
+  EPA: 0.25,
+  DHA: 0.25,
+  ALA: 1.1,
 }
 
 const AGE_TARGETS = {
-  teen: {
-    calcium: 1300,
-    magnesium: 380,
-    phosphorus: 1250,
-    vitC: 75,
-    vitD: 15,
-    fibre: 25,
-  },
-  adultFemale: {
-    vitC: 75,
-    iron: 18,
-    magnesium: 320,
-    zinc: 8,
-    potassium: 2600,
-    choline: 425,
-  },
-  adultMale: {
-    vitC: 90,
-    iron: 8,
-    magnesium: 420,
-    zinc: 11,
-    potassium: 3400,
-    choline: 550,
-  },
-  olderAdult: {
-    calcium: 1200,
-    vitD: 20,
-    chloride: 2000,
-  },
+  teen: { calcium: 1300, magnesium: 380, phosphorus: 1250, vitaminC: 75, vitaminD: 15, fibre: 25 },
+  adultFemale: { vitaminC: 75, iron: 18, magnesium: 320, zinc: 8, potassium: 2600, choline: 425, ALA: 1.1 },
+  adultMale: { vitaminC: 90, iron: 8, magnesium: 420, zinc: 11, potassium: 3400, choline: 550, ALA: 1.6 },
+  olderAdult: { calcium: 1200, vitaminD: 20 },
 }
 
 // Mifflin-St Jeor BMR -> TDEE for calorie target.
@@ -102,7 +65,7 @@ function calorieTarget(profile) {
 }
 
 // Nutrients considered "upper limit" style (lower is better / cap).
-export const CAP_NUTRIENTS = ['sugar', 'addedSugar', 'saturatedFat', 'transFat', 'cholesterol', 'sodium', 'caffeine', 'alcohol']
+export const CAP_NUTRIENTS = ['sugar', 'saturatedFat', 'transFat', 'cholesterol', 'sodium']
 
 export function getTargets(profile = {}) {
   const t = { ...BASE_TARGETS }
@@ -111,11 +74,9 @@ export function getTargets(profile = {}) {
   // Protein scales with weight as a neutral nutrition target.
   const w = Number(profile.weight) || 70
   t.protein = Math.round(w * 0.8)
-  t.carbs = Math.round((t.calories * 0.5) / 4)
-  t.netCarbs = Math.max(0, t.carbs - t.fibre)
+  t.carbohydrates = Math.round((t.calories * 0.5) / 4)
   t.fat = Math.round((t.calories * 0.3) / 9)
   t.saturatedFat = Math.round((t.calories * 0.1) / 9)
-  t.addedSugar = Math.round((t.calories * 0.05) / 4)
 
   // Gender/age tweaks
   const age = Number(profile.age) || 30
@@ -132,12 +93,11 @@ export function getTargets(profile = {}) {
     Object.assign(t, AGE_TARGETS.adultMale)
   }
   if (age >= 51) Object.assign(t, AGE_TARGETS.olderAdult)
-  t.netCarbs = Math.max(0, t.carbs - t.fibre)
 
   // Medical condition adjustments (nutrition guidance, not medical advice).
   const conditions = profile.conditions || []
   if (conditions.includes('low_iron') || conditions.includes('anaemia')) t.iron += 6
-  if (conditions.includes('vit_d_deficiency')) t.vitD = 25
+  if (conditions.includes('vit_d_deficiency')) t.vitaminD = 25
   if (conditions.includes('high_bp')) t.sodium = 1500
   if (conditions.includes('diabetes')) t.sugar = 30
   if (conditions.includes('high_cholesterol')) {

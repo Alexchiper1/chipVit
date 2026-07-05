@@ -4,9 +4,10 @@ import Layout, { TopBar } from '../components/Layout'
 import { Logo, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
-import { parseMeal, sumNutrients, checkFood, recommend } from '../lib/ai'
+import { sumNutrients, checkFood, recommend } from '../lib/ai'
+import { parseAndAnalyzeMeal } from '../services/nutritionService'
 
-const EXAMPLES = ['200g chicken breast and 1 cup of rice', '2 eggs, oats and a banana', '1 bowl of lentils with spinach']
+const EXAMPLES = ['200g salmon with rice and broccoli', '1 steak, 2 eggs, and orange juice', 'turkey sandwich']
 
 export default function LogFood() {
   const nav = useNavigate()
@@ -18,16 +19,18 @@ export default function LogFood() {
   const [added, setAdded] = useState(false)
   const [nextMeal, setNextMeal] = useState(null)
 
-  function analyze() {
+  async function analyze() {
     if (!text.trim()) return
     setLoading(true)
     setItems(null)
     setAdded(false)
     setNextMeal(null)
-    setTimeout(() => {
-      setItems(parseMeal(text))
+    try {
+      const detected = await parseAndAnalyzeMeal(text)
+      setItems(detected)
+    } finally {
       setLoading(false)
-    }, 900)
+    }
   }
 
   function addToday() {
@@ -51,7 +54,7 @@ export default function LogFood() {
 
       <div className="card" style={{ marginBottom: 18 }}>
         <label className="field-label" style={{ color: 'var(--green-700)' }}>What did you eat?</label>
-        <textarea className="textarea" placeholder="e.g. 200g chicken breast and 1 cup of rice" value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea className="textarea" placeholder="e.g. 200g salmon with rice and broccoli" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
           <button className="icon-btn" title="Voice (demo)"><Icon name="mic" size={18} /></button>
           <button className="icon-btn" title="Scan (demo)"><Icon name="scan" size={18} /></button>
@@ -100,7 +103,7 @@ export default function LogFood() {
             <div className="grid-4" style={{ marginTop: 12, textAlign: 'center' }}>
               <Tot v={Math.round(totals.calories)} l="kcal" />
               <Tot v={round(totals.protein)} l="Protein" u="g" />
-              <Tot v={round(totals.carbs)} l="Carbs" u="g" />
+              <Tot v={round(totals.carbohydrates)} l="Carbs" u="g" />
               <Tot v={round(totals.fibre)} l="Fibre" u="g" />
             </div>
           </div>
@@ -153,11 +156,11 @@ function FoodCard({ item, profile }) {
   const check = checkFood(item.tags, profile)
   const macros = [
     ['Protein', item.nutrients.protein, 'g', 'var(--green-600)'],
-    ['Carbs', item.nutrients.carbs, 'g', 'var(--orange)'],
+    ['Carbs', item.nutrients.carbohydrates, 'g', 'var(--orange)'],
     ['Fat', item.nutrients.fat, 'g', 'var(--amber)'],
     ['Fibre', item.nutrients.fibre, 'g', 'var(--green-600)'],
   ]
-  const micros = topMicros(item.nutrients)
+  const micros = topMicros(item)
   return (
     <div className="card">
       <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -193,6 +196,7 @@ function FoodCard({ item, profile }) {
       <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
         {micros.map((m) => <span key={m.key} className="chip">{m.short}</span>)}
       </div>
+      <div className="note" style={{ marginTop: 10 }}>{item.sourceLabel || 'Nutrition data from USDA FoodData Central where available.'}</div>
 
       {!check.ok && (
         <div className="disclaimer" style={{ marginTop: 10, background: 'var(--orange-soft)', borderColor: 'transparent', color: '#9a4a24' }}>
@@ -223,12 +227,30 @@ function Tot({ v, l, u }) {
 }
 
 import { NUTRIENTS } from '../data/nutrients'
-function topMicros(nutrients) {
-  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral') && nutrients[n.key] > 0)
-    .sort((a, b) => nutrients[b.key] - nutrients[a.key]).slice(0, 5)
+function topMicros(item) {
+  const priority = priorityKeys(item)
+  const byPriority = priority
+    .map((key) => NUTRIENTS.find((n) => n.key === key))
+    .filter((n) => n && item.nutrients[n.key] > 0)
+  const remaining = NUTRIENTS.filter((n) =>
+    (n.group === 'vitamin' || n.group === 'mineral' || n.group === 'fattyAcid') &&
+    item.nutrients[n.key] > 0 &&
+    !byPriority.find((p) => p.key === n.key),
+  )
+  return [...byPriority, ...remaining].slice(0, 6)
 }
 function allMicros(nutrients) {
-  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral') && nutrients[n.key] > 0)
+  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral' || n.group === 'fattyAcid') && nutrients[n.key] > 0)
     .map((n) => ({ ...n, value: nutrients[n.key] }))
 }
 function round(v) { return Math.round(v * 10) / 10 }
+
+function priorityKeys(item) {
+  const name = item.name.toLowerCase()
+  if (name.includes('salmon')) return ['omega3', 'EPA', 'DHA', 'vitaminD', 'vitaminB12', 'selenium', 'potassium', 'phosphorus']
+  if (name.includes('steak') || name.includes('beef')) return ['saturatedFat', 'iron', 'zinc', 'vitaminB12', 'selenium']
+  if (name.includes('chicken')) return ['vitaminB3', 'vitaminB6', 'phosphorus', 'selenium']
+  if (name.includes('spinach')) return ['vitaminK', 'vitaminA', 'vitaminB9', 'iron', 'magnesium', 'potassium', 'fibre']
+  if (name.includes('orange')) return ['vitaminC', 'potassium', 'fibre', 'sugar']
+  return ['omega3', 'vitaminD', 'vitaminB12', 'iron', 'calcium', 'magnesium', 'zinc', 'potassium', 'fibre']
+}

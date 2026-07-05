@@ -11,7 +11,7 @@ const PANEL_SECTIONS = [
   { title: 'Macros, fats & energy', items: MACROS },
   { title: 'Vitamins', items: VITAMINS },
   { title: 'Minerals', items: MINERALS },
-  { title: 'Other tracked items', items: OTHER_NUTRIENTS },
+  { title: 'Fatty acids', items: OTHER_NUTRIENTS },
 ]
 
 export default function Dashboard() {
@@ -230,19 +230,19 @@ function buildThreeDayReminder(days, profile) {
 
 function nutrientExamples(key) {
   return ({
-    vitA: 'carrots, sweet potato, spinach, broccoli',
-    vitB1: 'oats, beans, lentils, wholemeal bread',
-    vitB2: 'milk, yoghurt, eggs, almonds',
-    vitB3: 'chicken, tuna, salmon, whole grains',
-    vitB5: 'eggs, oats, avocado, chicken',
-    vitB6: 'banana, potato, salmon, chicken',
-    vitB7: 'eggs, almonds, oats',
-    vitB9: 'lentils, spinach, beans, orange',
-    vitB12: 'eggs, milk, yoghurt, fish',
-    vitC: 'orange, kiwi, broccoli, spinach',
-    vitD: 'salmon, eggs, fortified milk or yoghurt',
-    vitE: 'almonds, avocado, kiwi, spinach',
-    vitK: 'spinach, broccoli, kiwi',
+    vitaminA: 'carrots, sweet potato, spinach, broccoli',
+    vitaminB1: 'oats, beans, lentils, wholemeal bread',
+    vitaminB2: 'milk, yoghurt, eggs, almonds',
+    vitaminB3: 'chicken, tuna, salmon, whole grains',
+    vitaminB5: 'eggs, oats, avocado, chicken',
+    vitaminB6: 'banana, potato, salmon, chicken',
+    vitaminB7: 'eggs, almonds, oats',
+    vitaminB9: 'lentils, spinach, beans, orange',
+    vitaminB12: 'eggs, milk, yoghurt, fish',
+    vitaminC: 'orange, kiwi, broccoli, spinach',
+    vitaminD: 'salmon, eggs, fortified milk or yoghurt',
+    vitaminE: 'almonds, avocado, kiwi, spinach',
+    vitaminK: 'spinach, broccoli, kiwi',
     iron: 'lentils, spinach, tofu, beans, pumpkin seeds',
     calcium: 'yoghurt, milk, tofu, cheese, broccoli',
     magnesium: 'pumpkin seeds, almonds, oats, beans',
@@ -282,16 +282,16 @@ function NutrientPanelCard({ row, nutrient }) {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="h3 nutrient-name">{nutrient.label}</div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 3, marginTop: 3 }}>
-            <span style={{ fontWeight: 800, color: toneColor }}>{fmt(row.value)}</span>
-            <span className="note">{nutrient.unit}</span>
+            <span style={{ fontWeight: 800, color: toneColor }}>{row.unavailable ? 'not available' : fmt(row.value)}</span>
+            {!row.unavailable && <span className="note">{nutrient.unit}</span>}
           </div>
         </div>
       </div>
       <div className="note" style={{ margin: '8px 0 6px' }}>
         {row.noTarget ? label : `${label}: ${fmt(row.target)}${nutrient.unit}`}
       </div>
-      <Bar value={row.pct} tone={tone} thin />
-      <div className="note" style={{ marginTop: 4, color: toneColor, fontWeight: 700 }}>{row.rawPct}%</div>
+      <Bar value={row.unavailable ? 0 : row.pct} tone={tone} thin />
+      <div className="note" style={{ marginTop: 4, color: toneColor, fontWeight: 700 }}>{row.unavailable ? 'USDA did not provide this' : `${row.rawPct}%`}</div>
     </div>
   )
 }
@@ -303,7 +303,7 @@ function MiniRow({ row, tone }) {
       <span style={{ fontSize: 16 }}>{n.icon}</span>
       <span style={{ flex: '0 0 auto', fontWeight: 600, fontSize: 13, minWidth: 62 }}>{n.label}</span>
       <div style={{ flex: 1 }}><Bar value={row.pct} tone={tone} thin /></div>
-      <span className="note" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{fmt(row.value)}{n.unit}</span>
+      <span className="note" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{row.unavailable ? 'n/a' : `${fmt(row.value)}${n.unit}`}</span>
     </div>
   )
 }

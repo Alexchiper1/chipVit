@@ -203,7 +203,7 @@ function computeWeek(days, profile) {
     .map(([k]) => ({ key: k, low: true }))
   // pad with a couple of "good" nutrients if fewer than 3 lows
   if (trends.length < 3) {
-    const goodPool = ['protein', 'calcium', 'vitC'].filter((k) => !trends.find((t) => t.key === k))
+    const goodPool = ['protein', 'calcium', 'vitaminC'].filter((k) => !trends.find((t) => t.key === k))
     while (trends.length < 3 && goodPool.length) trends.push({ key: goodPool.shift(), low: false })
   }
 
