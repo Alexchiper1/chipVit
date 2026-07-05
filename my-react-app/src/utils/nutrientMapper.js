@@ -98,6 +98,15 @@ export function availableNutrients(nutrients) {
   return Object.fromEntries(NUTRIENTS.map((n) => [n.key, nutrients[n.key] != null]))
 }
 
+export function mergeNutrients(primary = {}, secondary = {}) {
+  const merged = emptyNutrientSet(null)
+  for (const nutrient of NUTRIENTS) {
+    const key = nutrient.key
+    merged[key] = primary[key] != null ? primary[key] : secondary[key] != null ? secondary[key] : null
+  }
+  return merged
+}
+
 function deriveOmega3(nutrients, dpa = null) {
   const parts = [nutrients.ALA, nutrients.EPA, nutrients.DHA, dpa].filter((v) => v != null && Number.isFinite(v))
   if (parts.length) nutrients.omega3 = round(parts.reduce((sum, v) => sum + v, 0))

@@ -2,7 +2,7 @@ import { ALIAS_INDEX } from '../data/foods'
 import { FALLBACK_FOODS } from '../data/foodDatabase'
 import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients'
 import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets'
-import { scaleNutrients } from '../utils/nutrientMapper'
+import { mergeNutrients, scaleNutrients } from '../utils/nutrientMapper'
 
 /* ============================================================
    FOOD PARSING  — "200g chicken breast and 1 cup of rice"
@@ -181,17 +181,43 @@ export function sumNutrients(logItems) {
   const available = {}
   for (const n of NUTRIENTS) available[n.key] = logItems.length === 0
   for (const item of logItems) {
+    const resolvedNutrients = resolveLoggedNutrients(item)
     for (const n of NUTRIENTS) {
-      const value = item.nutrients?.[n.key]
-      if (value != null) {
-        totals[n.key] += value
-        available[n.key] = true
-      }
+      const value = resolvedNutrients?.[n.key]
+      totals[n.key] += value || 0
+      available[n.key] = true
     }
   }
   for (const k in totals) totals[k] = Math.round(totals[k] * 10) / 10
   totals.__available = available
   return totals
+}
+
+function resolveLoggedNutrients(item) {
+  if (!item?.nutrients) return emptyTotals()
+  const fallbackFood = getFallbackFood(item.foodId) || matchFallbackFood(item)
+  if (!fallbackFood) return fillMissingNutrients(item.nutrients)
+  const grams = Number(item.grams) || fallbackFood.defaultGrams || 100
+  const fallbackNutrients = scaleNutrients(fallbackFood.nutrientsPer100g, grams)
+  return fillMissingNutrients(mergeNutrients(item.nutrients, fallbackNutrients))
+}
+
+function matchFallbackFood(item) {
+  const name = String(item?.name || '').toLowerCase()
+  return FALLBACK_FOODS.find((food) =>
+    food.name.toLowerCase() === name ||
+    food.aliases?.includes(name) ||
+    food.aliases?.some((alias) => name.includes(alias) || alias.includes(name)),
+  )
+}
+
+function fillMissingNutrients(nutrients = {}) {
+  const complete = emptyTotals()
+  for (const nutrient of NUTRIENTS) {
+    const value = nutrients[nutrient.key]
+    complete[nutrient.key] = value == null ? 0 : value
+  }
+  return complete
 }
 
 // Returns { low: [...], high: [...], onTrack: [...] } keyed nutrient analysis.
