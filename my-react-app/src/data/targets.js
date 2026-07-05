@@ -57,6 +57,38 @@ const BASE_TARGETS = {
   alcohol: 0, // no recommended intake
 }
 
+const AGE_TARGETS = {
+  teen: {
+    calcium: 1300,
+    magnesium: 380,
+    phosphorus: 1250,
+    vitC: 75,
+    vitD: 15,
+    fibre: 25,
+  },
+  adultFemale: {
+    vitC: 75,
+    iron: 18,
+    magnesium: 320,
+    zinc: 8,
+    potassium: 2600,
+    choline: 425,
+  },
+  adultMale: {
+    vitC: 90,
+    iron: 8,
+    magnesium: 420,
+    zinc: 11,
+    potassium: 3400,
+    choline: 550,
+  },
+  olderAdult: {
+    calcium: 1200,
+    vitD: 20,
+    chloride: 2000,
+  },
+}
+
 // Mifflin-St Jeor BMR -> TDEE for calorie target.
 function calorieTarget(profile) {
   const { age = 30, gender = 'other', weight = 70, height = 170 } = profile
@@ -79,13 +111,28 @@ export function getTargets(profile = {}) {
   // Protein scales with weight as a neutral nutrition target.
   const w = Number(profile.weight) || 70
   t.protein = Math.round(w * 0.8)
+  t.carbs = Math.round((t.calories * 0.5) / 4)
+  t.netCarbs = Math.max(0, t.carbs - t.fibre)
+  t.fat = Math.round((t.calories * 0.3) / 9)
+  t.saturatedFat = Math.round((t.calories * 0.1) / 9)
+  t.addedSugar = Math.round((t.calories * 0.05) / 4)
 
   // Gender/age tweaks
-  if (profile.gender === 'female') {
-    t.iron = 18
-    t.calcium = 1000
+  const age = Number(profile.age) || 30
+  if (age >= 14 && age <= 18) {
+    Object.assign(t, AGE_TARGETS.teen)
+    if (profile.gender === 'female') t.iron = 15
+    if (profile.gender === 'male') {
+      t.iron = 11
+      t.zinc = 11
+    }
+  } else if (profile.gender === 'female') {
+    Object.assign(t, AGE_TARGETS.adultFemale)
+  } else if (profile.gender === 'male') {
+    Object.assign(t, AGE_TARGETS.adultMale)
   }
-  if (Number(profile.age) >= 51) t.calcium = 1200
+  if (age >= 51) Object.assign(t, AGE_TARGETS.olderAdult)
+  t.netCarbs = Math.max(0, t.carbs - t.fibre)
 
   // Medical condition adjustments (nutrition guidance, not medical advice).
   const conditions = profile.conditions || []

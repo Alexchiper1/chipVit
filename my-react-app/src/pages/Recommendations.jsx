@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
-import { Logo, Disclaimer } from '../components/ui'
+import { Logo, Disclaimer, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore, useToday } from '../lib/store'
 import { recommend, dayScore, DISCLAIMER } from '../lib/ai'
@@ -33,6 +33,9 @@ export default function Recommendations() {
         {recs.map((r) => (
           <RecCard key={r.name} rec={r} saved={saved.includes(r.name)} onSave={() => setSaved((s) => s.includes(r.name) ? s.filter((x) => x !== r.name) : [...s, r.name])} />
         ))}
+        {recs.length === 0 && (
+          <Empty emoji="🛡️" title="No safe matches yet" text="Your allergies or diet rules filtered out every meal idea. Try logging more foods or adjusting preferences if something is wrong." />
+        )}
       </div>
 
       <div className="card soft" style={{ marginTop: 18 }}>
@@ -64,7 +67,7 @@ function RecCard({ rec, saved, onSave }) {
             <Icon name="bowl" size={15} /> {rec.portion}
           </div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-            {rec.nutrientLabels.slice(0, 3).map((n, i) => (
+            {rec.nutrientLabels.slice(0, 4).map((n, i) => (
               <span key={n} className={`chip ${i === 2 ? 'blue' : ''}`}>{n}</span>
             ))}
           </div>

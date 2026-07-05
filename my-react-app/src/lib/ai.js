@@ -354,15 +354,45 @@ const MEAL_CANDIDATES = [
     foods: ['beans', 'tofu', 'spinach'], boosts: ['protein', 'iron', 'calcium', 'fibre'],
     reason: 'Plant protein with iron and calcium — filling without red meat.',
   },
+  {
+    name: 'Salmon + sweet potato + broccoli', emoji: '🐠', portion: '1 plate',
+    foods: ['salmon', 'sweet_potato', 'broccoli'], boosts: ['omega3', 'vitD3', 'vitB12', 'vitC', 'potassium'],
+    reason: 'Covers omega-3, vitamin D, B12, potassium, and vitamin C with a nutrient-dense plate.',
+  },
+  {
+    name: 'Eggs + yoghurt + orange', emoji: '🥚', portion: '2 eggs + 1 pot + 1 orange',
+    foods: ['egg', 'yoghurt', 'orange'], boosts: ['choline', 'vitB12', 'vitB2', 'vitD3', 'vitC', 'calcium'],
+    reason: 'Useful for choline, B vitamins, vitamin D, calcium, and vitamin C.',
+  },
+  {
+    name: 'Oats + pumpkin seeds + banana', emoji: '🥣', portion: '1 bowl',
+    foods: ['oats', 'pumpkin_seeds', 'banana'], boosts: ['magnesium', 'zinc', 'vitB1', 'fibre', 'potassium'],
+    reason: 'A mineral-rich bowl for magnesium, zinc, fibre, potassium, and B vitamins.',
+  },
+  {
+    name: 'Tofu + broccoli rice bowl', emoji: '🍚', portion: '1 bowl',
+    foods: ['tofu', 'broccoli', 'rice_white'], boosts: ['calcium', 'iron', 'vitC', 'vitK1', 'protein'],
+    reason: 'Plant protein with calcium, iron, vitamin C, and vitamin K-rich vegetables.',
+  },
 ]
 
 // Score each candidate against the day's missing nutrients.
 export function recommend(totals, profile, limit = 4, day = {}) {
-  const { low, high } = analyzeDay(totals, profile)
-  const lowKeys = low.map((r) => r.key)
+  const { rows, low, high, over } = analyzeDay(totals, profile)
   const highKeys = high.map((r) => r.key)
   const proteinHigh = highKeys.includes('protein')
   const nicotineLoad = nicotineScore(day)
+  const scoringLow = [...low]
+  if (nicotineLoad > 0) {
+    const vitC = rows.find((r) => r.key === 'vitC')
+    if (vitC) {
+      const target = vitC.target + 35
+      const pct = rawPct(totals.vitC || 0, target)
+      if (pct < 85 && !scoringLow.some((r) => r.key === 'vitC')) {
+        scoringLow.push({ ...vitC, target, rawPct: pct, pct: Math.min(100, pct), status: pct >= 50 ? 'mid' : 'low' })
+      }
+    }
+  }
 
   const scored = MEAL_CANDIDATES.map((meal) => {
     // build combined nutrient contribution for tag/conflict checks
@@ -370,13 +400,26 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     const check = checkFood(tags, profile)
 
     let score = 0
-    const helps = []
+    const helps = new Set()
+    const nut = combinedNutrients(meal.foods)
+
+    // Score against the full expanded nutrient system, not just manual labels.
+    for (const row of scoringLow) {
+      const contribution = rawPct(nut[row.key] || 0, row.target)
+      if (contribution <= 0) continue
+      const deficiencyWeight = Math.max(0.5, (100 - row.rawPct) / 50)
+      score += Math.min(14, contribution) * deficiencyWeight
+      if (contribution >= 4) helps.add(row.key)
+    }
+
+    // Manual boosts remain as human-friendly hints when the data is sparse.
     meal.boosts.forEach((b, i) => {
-      if (lowKeys.includes(b)) {
-        score += (3 - Math.min(2, i)) * 3
-        helps.push(b)
+      if (scoringLow.some((r) => r.key === b)) {
+        score += (3 - Math.min(2, i)) * 2
+        helps.add(b)
       }
     })
+
     // avoid piling on nutrients already high (esp. protein)
     if (proteinHigh && meal.boosts.includes('protein') && tags.some((t) => ['meat', 'beef', 'poultry'].includes(t))) {
       score -= 6
@@ -384,30 +427,41 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     // medical safety adjustments
     const conditions = profile.conditions || []
     const warnings = []
-    const nut = combinedNutrients(meal.foods)
     if (conditions.includes('high_bp') && nut.sodium > 400) { warnings.push('Higher in sodium — go easy on added salt.'); score -= 3 }
     if (conditions.includes('diabetes') && nut.sugar > 18) { warnings.push('Naturally higher in sugar — balance with protein or fibre.'); score -= 2 }
-    if ((conditions.includes('low_iron') || conditions.includes('anaemia')) && helps.includes('iron')) score += 4
+    if ((conditions.includes('low_iron') || conditions.includes('anaemia')) && helps.has('iron')) score += 4
+
+    for (const capped of over) {
+      const contribution = rawPct(nut[capped.key] || 0, capped.target)
+      if (contribution > 8) score -= Math.min(14, contribution)
+    }
+
+    // Nicotine use pushes antioxidant and vitamin C foods up, while still respecting missing nutrients.
     if (nicotineLoad > 0) {
-      const antioxidantBoosts = meal.boosts.filter((b) => ['vitC', 'vitA', 'vitE', 'vitK', 'fibre'].includes(b))
-      score += antioxidantBoosts.length * Math.min(5, nicotineLoad)
-      if (meal.boosts.includes('vitC')) score += Math.min(8, nicotineLoad * 2)
-      if (antioxidantBoosts.length) {
+      const antioxidantScore = antioxidantContribution(nut)
+      score += Math.min(40, antioxidantScore * nicotineLoad)
+      if ((nut.vitC || 0) > 10) helps.add('vitC')
+      const antioxidantKeys = ['vitA', 'vitE', 'vitK', 'vitK1', 'selenium', 'zinc', 'fibre']
+      antioxidantKeys.forEach((key) => {
+        if ((nut[key] || 0) > 0) helps.add(key)
+      })
+      if (antioxidantScore > 0) {
         warnings.push('Nicotine logged today — vitamin C and antioxidant-rich foods are prioritised. Reducing or stopping nicotine is still the best step.')
       }
     }
 
-    return { meal, tags, check, score, helps: helps.length ? helps : meal.boosts.slice(0, 3), warnings }
+    return { meal, tags, check, score, helps: helps.size ? [...helps] : meal.boosts.slice(0, 4), warnings }
   })
 
   const safe = scored.filter((s) => s.check.ok)
   safe.sort((a, b) => b.score - a.score)
-  const chosen = (safe.length ? safe : scored).slice(0, limit)
+  const chosen = safe.slice(0, limit)
 
   const dietLabel = (profile.diets && profile.diets[0]) ? prettyDiet(profile.diets[0]) : 'Balanced'
 
   return chosen.map((s) => ({
     ...s.meal,
+    portion: recommendedPortion(s.meal, totals, profile),
     helps: s.helps,
     fits: dietLabel,
     allergenSafe: s.check.ok,
@@ -429,9 +483,58 @@ function combinedNutrients(foodIds) {
   foodIds.forEach((fid) => {
     const f = FOOD_MAP[fid]
     if (!f) return
-    for (const n of NUTRIENTS) t[n.key] += f.per100[n.key] || 0
+    const portion = scaleFood(f, f.defaultPortion.qty, f.defaultPortion.unit)
+    for (const n of NUTRIENTS) t[n.key] += portion.nutrients[n.key] || 0
   })
+  for (const k in t) t[k] = Math.round(t[k] * 10) / 10
   return t
+}
+
+function recommendedPortion(meal, totals, profile) {
+  const targets = getTargets(profile)
+  const nut = combinedNutrients(meal.foods)
+  const mealCalories = Math.max(1, nut.calories || 1)
+  const remainingCalories = Math.max(0, targets.calories - (totals.calories || 0))
+  const desiredCalories = clamp(remainingCalories ? remainingCalories * 0.35 : targets.calories * 0.12, 180, 560)
+  const scale = clamp(desiredCalories / mealCalories, 0.65, 1.35)
+  const parts = meal.foods.map((fid) => {
+    const food = FOOD_MAP[fid]
+    if (!food) return null
+    return formatServingPart(food, scale)
+  }).filter(Boolean)
+  return parts.join(' + ')
+}
+
+function formatServingPart(food, scale) {
+  const { qty, unit } = food.defaultPortion
+  const scaledQty = qty * scale
+  if (unit === 'g') return `${roundServing(scaledQty)}g ${food.name.toLowerCase()}`
+  if (unit === 'ml') return `${roundServing(scaledQty)}ml ${food.name.toLowerCase()}`
+  if (unit === 'cup') return `${roundServing(scaledQty, 0.25)} cup ${food.name.toLowerCase()}`
+  if (unit === 'egg') return `${Math.max(1, Math.round(scaledQty))} ${food.name.toLowerCase()}`
+  if (unit === 'medium') return `${Math.max(1, Math.round(scaledQty))} ${food.name.toLowerCase()}`
+  return `${roundServing(scaledQty, 0.5)} ${unit} ${food.name.toLowerCase()}`
+}
+
+function roundServing(value, step = 5) {
+  if (step < 1) return Math.max(step, Math.round(value / step) * step)
+  return Math.max(step, Math.round(value / step) * step)
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value))
+}
+
+function antioxidantContribution(nut) {
+  return (
+    rawPct(nut.vitC || 0, 90) * 0.35 +
+    rawPct(nut.vitA || 0, 800) * 0.12 +
+    rawPct(nut.vitE || 0, 15) * 0.2 +
+    rawPct((nut.vitK || 0) + (nut.vitK1 || 0), 120) * 0.08 +
+    rawPct(nut.selenium || 0, 55) * 0.1 +
+    rawPct(nut.zinc || 0, 11) * 0.08 +
+    rawPct(nut.fibre || 0, 30) * 0.07
+  ) / 10
 }
 
 function prettyDiet(d) {
