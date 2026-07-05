@@ -15,7 +15,8 @@ const LINKS = [
 
 export default function ProfileHub() {
   const nav = useNavigate()
-  const { state } = useStore()
+  const store = useStore()
+  const { state } = store
   const p = state.profile || {}
   const targets = getTargets(p)
 
@@ -63,6 +64,14 @@ export default function ProfileHub() {
           </button>
         ))}
       </div>
+
+      <button
+        className="btn btn-outline"
+        style={{ marginTop: 18 }}
+        onClick={() => { void store.logout().then(() => nav('/')) }}
+      >
+        <Icon name="logout" size={18} /> Log out
+      </button>
     </Layout>
   )
 }
