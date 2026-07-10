@@ -102,18 +102,6 @@ function saveImportDecision(userId, value) {
   localStorage.setItem(IMPORT_KEY, JSON.stringify(next))
 }
 
-function shouldOfferImport(userId) {
-  if (!userId) return false
-  const decisions = loadImportDecisions()
-  if (decisions[userId]) return false
-  const legacy = loadState()
-  return Boolean(
-    legacy?.profile ||
-    legacy?.user ||
-    (legacy?.days && Object.keys(legacy.days).length > 0),
-  )
-}
-
 function toAppUser(user, profile = null) {
   if (!user) return null
   return {
@@ -229,7 +217,7 @@ export function StoreProvider({ children }) {
         days,
         hydrated: true,
         mode: 'cloud',
-        pendingImport: shouldOfferImport(user.id),
+        pendingImport: false,
         cloudEnabled: true,
       }))
     }

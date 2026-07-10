@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { StoreProvider, useStore } from './lib/store'
 import Layout from './components/Layout'
 import Icon from './components/Icon'
-import { Disclaimer } from './components/ui'
 import Landing from './pages/Landing'
 import Auth from './pages/Auth'
 import ProfileSetup from './pages/ProfileSetup'
@@ -30,7 +29,6 @@ function Protected({ children }) {
 }
 
 function AppRoutes() {
-  const store = useStore()
   return (
     <>
       <Routes>
@@ -51,7 +49,6 @@ function AppRoutes() {
         <Route path="/religion" element={<Protected><Religion /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {store.state.pendingImport && <ImportPrompt />}
     </>
   )
 }
@@ -67,31 +64,6 @@ function LoadingScreen() {
         </div>
       </div>
     </Layout>
-  )
-}
-
-function ImportPrompt() {
-  const store = useStore()
-  return (
-    <div className="modal-backdrop">
-      <div className="modal-card">
-        <div className="h2" style={{ marginBottom: 8 }}>Import your local data?</div>
-        <p className="sub">
-          We found nutrition history saved in this browser. Import it into this signed-in account, or start fresh with cloud-only data.
-        </p>
-        <div className="gap-10" style={{ marginTop: 18 }}>
-          <button className="btn btn-primary" onClick={() => { void store.importLocalData() }}>
-            Import browser data
-          </button>
-          <button className="btn btn-outline" onClick={() => store.skipLocalImport()}>
-            Start fresh
-          </button>
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <Disclaimer>Import merges browser data into your signed-in account. SimpleVit provides general nutrition guidance only and is not medical advice.</Disclaimer>
-        </div>
-      </div>
-    </div>
   )
 }
 
