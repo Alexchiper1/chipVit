@@ -54,6 +54,20 @@ export default function ProfileHub() {
         <Stat label="Protein target" value={`${targets.protein}g`} sub="per day" />
       </div>
 
+      <button
+        className="card profile-support-card"
+        onClick={() => nav('/support')}
+      >
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <div className="icon-circle"><Icon name="heart" size={20} style={{ fill: 'var(--green-500)' }} /></div>
+          <div style={{ flex: 1, textAlign: 'left' }}>
+            <div className="h2">Support SimpleVit</div>
+            <div className="sub" style={{ marginTop: 4 }}>Donations, sponsor info, and the paid dietician PDF report.</div>
+          </div>
+          <Icon name="chevron" size={18} style={{ color: 'var(--green-700)', flexShrink: 0 }} />
+        </div>
+      </button>
+
       {/* Links */}
       <div className="gap-10">
         {LINKS.map((l) => (

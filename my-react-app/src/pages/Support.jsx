@@ -37,6 +37,14 @@ function openSupportLink(url, subject, body) {
   window.location.href = `mailto:${SUPPORT_EMAIL}?${params.toString()}`
 }
 
+function goToPayment(url, fallbackSubject, fallbackBody) {
+  if (url) {
+    window.location.href = url
+    return
+  }
+  openSupportLink(url, fallbackSubject, fallbackBody)
+}
+
 export default function Support() {
   const nav = useNavigate()
   const { state } = useStore()
@@ -115,20 +123,30 @@ export default function Support() {
             <div style={{ minWidth: 0 }}>
               <div className="h2">Dietician-ready report</div>
               <p className="sub" style={{ marginTop: 6 }}>
-                A polished PDF-style summary of meals, nutrients, gaps, restrictions, and trends that a user can share with a dietician or coach.
+                Pay once for a polished PDF-style summary of meals, nutrients, gaps, restrictions, and trends that a user can share with a dietician or coach.
               </p>
             </div>
           </div>
           <div className="row" style={{ flexWrap: 'wrap', marginBottom: 14 }}>
-            <span className="chip">Paid add-on</span>
+            <span className="chip">EUR 14.99 paid add-on</span>
             <span className="chip gray">No app features locked</span>
           </div>
           <button
             className="btn btn-primary"
-            onClick={() => openSupportLink(reportUrl, 'SimpleVit dietician report request', reportBody)}
+            onClick={() => goToPayment(reportUrl, 'SimpleVit dietician report request', reportBody)}
           >
-            Request report <Icon name="next" size={18} />
+            Pay EUR 14.99 <Icon name="next" size={18} />
           </button>
+          <button
+            className="btn btn-outline"
+            style={{ marginTop: 10 }}
+            onClick={() => nav('/report')}
+          >
+            Open paid report <Icon name="book" size={18} />
+          </button>
+          <p className="note center" style={{ marginTop: 10 }}>
+            The report download unlocks after Stripe sends the user back after payment.
+          </p>
         </div>
 
         <div className="card">

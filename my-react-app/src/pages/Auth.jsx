@@ -25,7 +25,7 @@ export default function Auth() {
   useEffect(() => {
     if (!store.state.hydrated) return
     if (!store.state.user) return
-    nav(store.state.profile?.age ? redirectTo : '/setup', { replace: true })
+    nav(store.state.profile?.age ? redirectTo : '/setup', { replace: true, state: { from: redirectTo } })
   }, [nav, redirectTo, store.state.hydrated, store.state.profile?.age, store.state.user])
 
   async function submit(e) {
@@ -47,14 +47,14 @@ export default function Auth() {
           setMode('login')
           return
         }
-        nav('/setup')
+        nav('/setup', { state: { from: redirectTo } })
       } else {
         const result = await store.login(email, password)
         if (!result.ok) {
           setError(result.error || 'Could not sign you in.')
           return
         }
-        nav(result.hasProfile ? redirectTo : '/setup')
+        nav(result.hasProfile ? redirectTo : '/setup', { state: { from: redirectTo } })
       }
     } finally {
       setLoading(false)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
 import { Option } from '../components/ui'
 import Icon from '../components/Icon'
@@ -10,7 +10,9 @@ const STEPS = ['Profile', 'Preferences', 'Medical', 'Finish']
 
 export default function ProfileSetup() {
   const nav = useNavigate()
+  const loc = useLocation()
   const store = useStore()
+  const redirectTo = loc.state?.from || '/dashboard'
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const [p, setP] = useState(() => ({
@@ -29,7 +31,7 @@ export default function ProfileSetup() {
   async function finish() {
     setSaving(true)
     await store.saveProfile({ ...p, age: Number(p.age) || 28 })
-    nav('/dashboard')
+    nav(redirectTo, { replace: true })
   }
 
   const canNext = step !== 0 || (p.name.trim() && p.age && p.gender)

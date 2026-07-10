@@ -18,14 +18,21 @@ import EditProfile from './pages/EditProfile'
 import Allergies from './pages/Allergies'
 import Religion from './pages/Religion'
 import Support from './pages/Support'
+import Report from './pages/Report'
+
+const REPORT_UNLOCK_KEY = 'simplevit_dietician_report_unlocked_v1'
 
 // Require a signed-in user with a completed profile for app pages.
 function Protected({ children }) {
   const { state } = useStore()
   const loc = useLocation()
+  const from = `${loc.pathname}${loc.search}`
+  if (loc.pathname === '/report' && new URLSearchParams(loc.search).get('paid') === '1') {
+    localStorage.setItem(REPORT_UNLOCK_KEY, '1')
+  }
   if (!state.hydrated) return <LoadingScreen />
-  if (!state.user) return <Navigate to="/auth?mode=login" replace state={{ from: loc.pathname }} />
-  if (!state.profile || !state.profile.age) return <Navigate to="/setup" replace state={{ from: loc.pathname }} />
+  if (!state.user) return <Navigate to="/auth?mode=login" replace state={{ from }} />
+  if (!state.profile || !state.profile.age) return <Navigate to="/setup" replace state={{ from }} />
   return children
 }
 
@@ -49,6 +56,7 @@ function AppRoutes() {
         <Route path="/allergies" element={<Protected><Allergies /></Protected>} />
         <Route path="/religion" element={<Protected><Religion /></Protected>} />
         <Route path="/support" element={<Protected><Support /></Protected>} />
+        <Route path="/report" element={<Protected><Report /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
