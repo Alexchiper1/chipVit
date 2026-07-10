@@ -94,7 +94,7 @@ function StepProfile({ p, set }) {
 
       <div className="card" style={{ marginBottom: 12 }}>
         <label className="field-label"><Icon name="user" size={16} /> Gender</label>
-        <div className="grid-3">
+        <div className="grid-3 setup-gender-grid">
           {GENDERS.map((g) => (
             <Option key={g.key} selected={p.gender === g.key} onClick={() => set({ gender: g.key })} icon={<Icon name={g.icon} size={18} />}>
               {g.label}
