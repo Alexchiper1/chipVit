@@ -1,4 +1,4 @@
-import { emptyTotals } from './nutrients'
+import { emptyTotals } from './nutrients.js'
 
 // Adult reference targets. Personalised tweaks are applied in getTargets().
 const BASE_TARGETS = {

@@ -1,12 +1,13 @@
-import { searchFallbackFoods } from '../data/foodDatabase'
-import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser'
-import { availableNutrients, mapFdcNutrientsToSimpleVit, mergeNutrients, normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper'
-import { mapOpenFoodFactsNutrients } from '../utils/openFoodFacts'
-import { defaultPortionMeasure, describePortion } from '../utils/portionUnits'
+import { searchFallbackFoods } from '../data/foodDatabase.js'
+import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser.js'
+import { availableNutrients, mapFdcNutrientsToSimpleVit, mergeNutrients, normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper.js'
+import { mapOpenFoodFactsNutrients } from '../utils/openFoodFacts.js'
+import { defaultPortionMeasure, describePortion } from '../utils/portionUnits.js'
 
 const API_BASE = 'https://api.nal.usda.gov/fdc/v1'
 const CACHE_KEY = 'simplevit_fdc_cache_v1'
 const BARCODE_CACHE_KEY = 'simplevit_barcode_cache_v1'
+const CUSTOM_BARCODE_KEY = 'simplevit_custom_barcode_products_v1'
 const OPEN_FOOD_FACTS_API = 'https://world.openfoodfacts.org/api/v2/product'
 
 export async function parseAndAnalyzeMeal(input) {
@@ -23,8 +24,11 @@ export async function analyzeBarcode(rawBarcode) {
   const barcode = String(rawBarcode || '').replace(/\D/g, '')
   if (!/^\d{8,14}$/.test(barcode)) throw new Error('Enter a valid 8 to 14 digit barcode.')
 
+  const customProduct = getNamedCache(CUSTOM_BARCODE_KEY, barcode)
+  if (customProduct) return hydrateCachedBarcodeItem(customProduct)
+
   const cached = getNamedCache(BARCODE_CACHE_KEY, barcode)
-  if (cached) return cached
+  if (cached) return hydrateCachedBarcodeItem(cached)
 
   const fields = [
     'code', 'product_name', 'generic_name', 'brands', 'serving_size', 'serving_quantity',
@@ -69,9 +73,79 @@ export async function analyzeBarcode(rawBarcode) {
     nutrients,
     availableNutrients: availableNutrients(nutrients),
     source: 'Open Food Facts',
+    confidenceLabel: 'Exact barcode',
     sourceLabel: 'Packaged-product data from Open Food Facts. Values depend on the product label and may be incomplete.',
   }
   setNamedCache(BARCODE_CACHE_KEY, barcode, item)
+  return item
+}
+
+export function createManualBarcodeProduct(rawBarcode, form = {}) {
+  const barcode = String(rawBarcode || '').replace(/\D/g, '')
+  if (barcode && !/^\d{8,14}$/.test(barcode)) throw new Error('Enter a valid 8 to 14 digit barcode.')
+
+  const name = String(form.name || '').trim()
+  if (!name) throw new Error('Add the product name.')
+
+  const servingGrams = positiveNumber(form.servingGrams) || 100
+  const perServing = normalizeNutrients({
+    calories: positiveNumber(form.calories),
+    protein: positiveNumber(form.protein),
+    carbohydrates: positiveNumber(form.carbohydrates),
+    fat: positiveNumber(form.fat),
+    saturatedFat: positiveNumber(form.saturatedFat),
+    fibre: positiveNumber(form.fibre),
+    sugar: positiveNumber(form.sugar),
+    sodium: positiveNumber(form.sodium),
+    vitaminA: positiveNumber(form.vitaminA),
+    vitaminB1: positiveNumber(form.vitaminB1),
+    vitaminB2: positiveNumber(form.vitaminB2),
+    vitaminB3: positiveNumber(form.vitaminB3),
+    vitaminB5: positiveNumber(form.vitaminB5),
+    vitaminB6: positiveNumber(form.vitaminB6),
+    vitaminB9: positiveNumber(form.vitaminB9),
+    vitaminB12: positiveNumber(form.vitaminB12),
+    vitaminC: positiveNumber(form.vitaminC),
+    vitaminD: positiveNumber(form.vitaminD),
+    vitaminE: positiveNumber(form.vitaminE),
+    vitaminK: positiveNumber(form.vitaminK),
+    iron: positiveNumber(form.iron),
+    calcium: positiveNumber(form.calcium),
+    magnesium: positiveNumber(form.magnesium),
+    zinc: positiveNumber(form.zinc),
+    potassium: positiveNumber(form.potassium),
+    phosphorus: positiveNumber(form.phosphorus),
+    selenium: positiveNumber(form.selenium),
+  })
+  const nutrientsPer100g = normalizeNutrients(
+    Object.fromEntries(Object.entries(perServing).map(([key, value]) => [
+      key,
+      value == null ? null : (value / servingGrams) * 100,
+    ])),
+  )
+  const tags = inferTags(`${name} ${form.ingredients || ''}`)
+  const item = {
+    id: `manual_${barcode || slug(name)}_${Math.random().toString(36).slice(2, 7)}`,
+    foodId: `manual_${barcode || slug(name)}`,
+    barcode,
+    name,
+    brand: String(form.brand || '').trim(),
+    ingredients: String(form.ingredients || '').trim(),
+    emoji: emojiFor(tags),
+    tags,
+    grams: Math.round(servingGrams),
+    measureAmount: 1,
+    measureUnit: 'serving',
+    servingGrams: Math.round(servingGrams),
+    portion: `${Math.round(servingGrams)} g serving`,
+    nutrientsPer100g,
+    nutrients: scaleNutrients(nutrientsPer100g, servingGrams),
+    availableNutrients: availableNutrients(scaleNutrients(nutrientsPer100g, servingGrams)),
+    source: 'Manual product',
+    confidenceLabel: 'User-created product',
+    sourceLabel: 'Nutrition data entered manually from the product label.',
+  }
+  if (barcode) setNamedCache(CUSTOM_BARCODE_KEY, barcode, item)
   return item
 }
 
@@ -132,20 +206,20 @@ export async function getBestFoodMatch(query, parsedPart = {}) {
   const fallback = pickFallbackMatch(query, best?.name)
   if (!best && !fallback) return null
   if (fallback && isSimpleWholeFoodQuery(query) && isExactFallbackMatch(fallback, query)) {
-    return buildItemFromFood(fallback, parsedPart, query)
+    return buildItemFromFood(fallback, parsedPart, query, buildAlternatives(query, matches, fallback))
   }
-  if (!best) return buildItemFromFood(fallback, parsedPart, query)
+  if (!best) return buildItemFromFood(fallback, parsedPart, query, buildAlternatives(query, matches, fallback))
 
   if (best.fdcId && fallback && shouldUseFallbackInstead(best, matches, query)) {
-    return buildItemFromFood(fallback, parsedPart, query)
+    return buildItemFromFood(fallback, parsedPart, query, buildAlternatives(query, matches, fallback))
   }
 
   const rawFood = best.fdcId ? await safeGetDetails(best, fallback) : best
   const food = best.fdcId ? mergeFoodWithFallback(rawFood, fallback) : rawFood
-  return buildItemFromFood(food, parsedPart, query)
+  return buildItemFromFood(food, parsedPart, query, buildAlternatives(query, matches, fallback, food))
 }
 
-function buildItemFromFood(food, parsedPart = {}, query = '') {
+function buildItemFromFood(food, parsedPart = {}, query = '', alternatives = []) {
   const defaultGrams = food.defaultGrams || inferDefaultGrams(food, parsedPart.original || query)
   const grams = parsedPart.quantity?.implicitServing
     ? parsedPart.quantity.amount * defaultGrams
@@ -169,6 +243,8 @@ function buildItemFromFood(food, parsedPart = {}, query = '') {
     nutrients,
     availableNutrients: availableNutrients(nutrients),
     source: food.source || 'local-fallback',
+    confidenceLabel: confidenceLabelFor(food),
+    alternatives: alternatives.filter((alt) => alt.foodId !== (food.id || food.fdcId || slug(food.name))).slice(0, 5),
     sourceLabel: buildSourceLabel(foodWithServing),
   }
 }
@@ -313,6 +389,50 @@ function setCache(key, value) {
   } catch {
     // Ignore cache write failures.
   }
+}
+
+function confidenceLabelFor(food) {
+  if (food.source === 'USDA + fallback') return 'USDA match'
+  if (food.source === 'USDA FoodData Central') return 'USDA match'
+  if (food.source === 'Open Food Facts') return 'Exact barcode'
+  if (food.source === 'Manual product') return 'User-created product'
+  return 'Estimated fallback'
+}
+
+function hydrateCachedBarcodeItem(item) {
+  return {
+    ...item,
+    id: `${item.foodId || item.id}_${Math.random().toString(36).slice(2, 7)}`,
+    confidenceLabel: item.confidenceLabel || confidenceLabelFor(item),
+  }
+}
+
+function buildAlternatives(query, matches = [], fallback = null, selected = null) {
+  const fallbackMatches = fallbackSearch(query).slice(0, 6)
+  const searchMatches = matches.slice(0, 6)
+  const raw = [...fallbackMatches, ...searchMatches]
+  if (fallback) raw.unshift(fallback)
+  if (selected) raw.unshift(selected)
+
+  const seen = new Set()
+  return raw
+    .map((food) => {
+      const id = food.id || food.fdcId || slug(food.name)
+      if (!id || seen.has(String(id))) return null
+      seen.add(String(id))
+      return {
+        foodId: id,
+        fdcId: food.fdcId,
+        name: food.name,
+        emoji: emojiFor(food.tags || inferTags(food.name)),
+        source: food.source || 'local-fallback',
+        confidenceLabel: confidenceLabelFor(food),
+        tags: food.tags || inferTags(food.name),
+        defaultGrams: food.defaultGrams || 100,
+        nutrientsPer100g: food.nutrientsPer100g || mapFdcNutrientsToSimpleVit(food.raw?.foodNutrients || []),
+      }
+    })
+    .filter((food) => food?.nutrientsPer100g)
 }
 
 function isExactFallbackMatch(food, query) {

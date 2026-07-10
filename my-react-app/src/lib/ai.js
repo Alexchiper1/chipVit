@@ -1,10 +1,10 @@
-import { ALIAS_INDEX } from '../data/foods'
-import { FALLBACK_FOODS } from '../data/foodDatabase'
-import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients'
-import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets'
-import { mergeNutrients, scaleNutrients } from '../utils/nutrientMapper'
-import { findCustomExclusionConflicts, findPresetConflicts } from '../utils/exclusions'
-export { parseExclusionText } from '../utils/exclusions'
+import { ALIAS_INDEX } from '../data/foods.js'
+import { FALLBACK_FOODS } from '../data/foodDatabase.js'
+import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients.js'
+import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets.js'
+import { mergeNutrients, scaleNutrients } from '../utils/nutrientMapper.js'
+import { findCustomExclusionConflicts, findPresetConflicts } from '../utils/exclusions.js'
+export { parseExclusionText } from '../utils/exclusions.js'
 
 /* ============================================================
    FOOD PARSING  — "200g chicken breast and 1 cup of rice"
@@ -252,6 +252,47 @@ export function dayScore(totals, profile) {
   return Math.max(0, Math.min(100, Math.round(40 + avg * 0.6)))
 }
 
+export function analyzeWeeklyTrends(days = {}, profile = {}) {
+  const entries = Object.entries(days)
+    .filter(([, day]) => Array.isArray(day.logs) && day.logs.length > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-7)
+
+  if (!entries.length) return { rows: [], low: [], loggedDays: 0 }
+
+  const targets = getTargets(profile)
+  const buckets = new Map()
+  for (const [, day] of entries) {
+    const totals = sumNutrients(day.logs)
+    const analysis = analyzeDay(totals, profile)
+    for (const row of analysis.rows) {
+      if (row.unavailable || row.isCap || row.noTarget || !row.target) continue
+      const current = buckets.get(row.key) || { ...row, totalPct: 0, lowDays: 0, days: 0 }
+      current.totalPct += row.rawPct
+      current.lowDays += row.rawPct < 70 ? 1 : 0
+      current.days += 1
+      buckets.set(row.key, current)
+    }
+  }
+
+  const rows = [...buckets.values()].map((row) => {
+    const avgPct = Math.round(row.totalPct / row.days)
+    return {
+      ...row,
+      target: targets[row.key],
+      rawPct: avgPct,
+      pct: Math.min(100, avgPct),
+      status: avgPct < 50 ? 'low' : avgPct < 70 ? 'mid' : 'ok',
+      trend: true,
+    }
+  })
+  const low = rows
+    .filter((row) => row.rawPct < 70 && row.lowDays >= Math.max(1, Math.ceil(entries.length / 2)))
+    .sort((a, b) => a.rawPct - b.rawPct)
+
+  return { rows, low, loggedDays: entries.length }
+}
+
 /* ============================================================
    AI SUMMARY TEXT
    ============================================================ */
@@ -413,13 +454,22 @@ const MEAL_CANDIDATES = [
   },
 ]
 
+const RECOMMENDATION_SKIP_TAGS = new Set(['oil', 'processed'])
+const RECOMMENDATION_SKIP_IDS = new Set(['butter', 'bacon', 'sausages', 'ham'])
+
 // Score each candidate against the day's missing nutrients.
-export function recommend(totals, profile, limit = 4, day = {}) {
+export function recommend(totals, profile, limit = 4, day = {}, context = {}) {
   const { rows, low, high, over } = analyzeDay(totals, profile)
+  const weekly = analyzeWeeklyTrends(context.days || {}, profile)
   const highKeys = high.map((r) => r.key)
   const proteinHigh = highKeys.includes('protein')
   const nicotineLoad = nicotineScore(day)
   const scoringLow = [...low]
+  for (const trendRow of weekly.low) {
+    if (!scoringLow.some((row) => row.key === trendRow.key)) {
+      scoringLow.push({ ...trendRow, rawPct: Math.min(trendRow.rawPct, 65), trend: true })
+    }
+  }
   if (nicotineLoad > 0) {
     const vitC = rows.find((r) => r.key === 'vitaminC')
     if (vitC) {
@@ -431,7 +481,8 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     }
   }
 
-  const scored = MEAL_CANDIDATES.map((meal) => {
+  const candidatePool = [...MEAL_CANDIDATES, ...buildFoodCandidates(scoringLow)]
+  const scored = candidatePool.map((meal) => {
     // build combined nutrient contribution for tag/conflict checks
     const mealFoods = meal.foods.map(getFallbackFood).filter(Boolean)
     const tags = [...new Set(mealFoods.flatMap((food) => food.tags || []))]
@@ -445,7 +496,7 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     for (const row of scoringLow) {
       const contribution = rawPct(nut[row.key] || 0, row.target)
       if (contribution <= 0) continue
-      const deficiencyWeight = Math.max(0.5, (100 - row.rawPct) / 50)
+      const deficiencyWeight = Math.max(0.5, (100 - row.rawPct) / 50) * (row.trend ? 0.75 : 1)
       score += Math.min(14, contribution) * deficiencyWeight
       if (contribution >= 4) helps.add(row.key)
     }
@@ -493,13 +544,14 @@ export function recommend(totals, profile, limit = 4, day = {}) {
 
   const safe = scored.filter((s) => s.check.ok)
   safe.sort((a, b) => b.score - a.score)
-  const chosen = safe.slice(0, limit)
+  const chosen = dedupeRecommendations(safe).slice(0, limit)
 
   const dietLabel = (profile.diets && profile.diets[0]) ? prettyDiet(profile.diets[0]) : 'Balanced'
 
   return chosen.map((s) => ({
     ...s.meal,
     portion: recommendedPortion(s.meal, totals, profile),
+    reason: s.meal.reason || buildRecommendationReason(s.helps, s.meal),
     helps: s.helps,
     fits: dietLabel,
     allergenSafe: s.check.ok,
@@ -507,6 +559,98 @@ export function recommend(totals, profile, limit = 4, day = {}) {
     warnings: s.warnings,
     nutrientLabels: s.helps.map((k) => NUTRIENT_MAP[k]?.label || k),
   }))
+}
+
+function buildFoodCandidates(scoringLow) {
+  const lowKeys = scoringLow.map((row) => row.key)
+  const seenNames = new Set()
+
+  return FALLBACK_FOODS
+    .filter((food) => shouldConsiderFood(food, seenNames))
+    .map((food) => {
+      const nutrients = scaleNutrients(food.nutrientsPer100g, food.defaultGrams || 100)
+      const boosts = nutrientStrengths(food, scoringLow, nutrients).slice(0, 5)
+      const backupBoosts = topFoodNutrients(food, nutrients).slice(0, 5)
+      const finalBoosts = boosts.length ? boosts : backupBoosts.filter((key) => lowKeys.includes(key)).slice(0, 4)
+      if (!finalBoosts.length) return null
+      const labels = finalBoosts.map((key) => NUTRIENT_MAP[key]?.label || key)
+      return {
+        name: food.name,
+        emoji: emojiForTags(food.tags || []),
+        foods: [food.id],
+        boosts: finalBoosts,
+        reason: `${food.name} is a strong match for ${listJoin(labels.slice(0, 3))}, based on what you are currently missing today.`,
+      }
+    })
+    .filter(Boolean)
+}
+
+function shouldConsiderFood(food, seenNames) {
+  if (!food?.id || !food?.name || !food?.nutrientsPer100g) return false
+  if (RECOMMENDATION_SKIP_IDS.has(food.id)) return false
+  if ((food.tags || []).some((tag) => RECOMMENDATION_SKIP_TAGS.has(tag))) return false
+  const name = food.name.toLowerCase()
+  if (seenNames.has(name)) return false
+  seenNames.add(name)
+  return true
+}
+
+function nutrientStrengths(food, lowRows, nutrients) {
+  return lowRows
+    .map((row) => {
+      const contribution = rawPct(nutrients[row.key] || 0, row.target)
+      const urgency = Math.max(0.5, (100 - row.rawPct) / 45)
+      return { key: row.key, score: contribution * urgency }
+    })
+    .filter((item) => item.score >= 4)
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.key)
+}
+
+function topFoodNutrients(food, nutrients) {
+  return NUTRIENTS
+    .filter((nutrient) => !CAP_NUTRIENTS.includes(nutrient.key) && nutrient.key !== 'calories')
+    .map((nutrient) => ({
+      key: nutrient.key,
+      score: rawPct(nutrients[nutrient.key] || 0, getTargets({})[nutrient.key]),
+    }))
+    .filter((item) => item.score >= 8)
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.key)
+}
+
+function dedupeRecommendations(scored) {
+  const seenFoods = new Set()
+  const seenNames = new Set()
+  const result = []
+  for (const item of scored) {
+    const nameKey = item.meal.name.toLowerCase()
+    const foodKey = item.meal.foods.join('|')
+    if (seenNames.has(nameKey) || seenFoods.has(foodKey)) continue
+    seenNames.add(nameKey)
+    seenFoods.add(foodKey)
+    result.push(item)
+  }
+  return result
+}
+
+function buildRecommendationReason(helps, meal) {
+  const labels = helps.map((key) => NUTRIENT_MAP[key]?.label || key).slice(0, 3)
+  if (!labels.length) return meal.reason
+  return `${meal.name} helps top up ${listJoin(labels)} based on your current nutrient gaps.`
+}
+
+function emojiForTags(tags = []) {
+  if (tags.includes('fish')) return '🐟'
+  if (tags.includes('shellfish')) return '🦐'
+  if (tags.includes('meat')) return '🥩'
+  if (tags.includes('egg')) return '🥚'
+  if (tags.includes('dairy')) return '🥛'
+  if (tags.includes('fruit')) return '🍊'
+  if (tags.includes('vegetable')) return '🥦'
+  if (tags.includes('nuts') || tags.includes('seeds')) return '🥜'
+  if (tags.includes('soy') || tags.includes('legume')) return '🫘'
+  return '🍽️'
 }
 
 function nicotineScore(day = {}) {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { searchFallbackFoods } from '../src/data/foodDatabase.js'
+import { analyzeWeeklyTrends } from '../src/lib/ai.js'
+import { createManualBarcodeProduct } from '../src/services/nutritionService.js'
 import { parseFoodInput } from '../src/utils/foodParser.js'
 import { mapOpenFoodFactsNutrients } from '../src/utils/openFoodFacts.js'
 import { gramsFromPortion } from '../src/utils/portionUnits.js'
@@ -66,4 +68,33 @@ test('Open Food Facts nutrients convert grams to SimpleVit units', () => {
   assert.equal(result.sodium, 45)
   assert.equal(result.vitaminB6, 0.6)
   assert.equal(result.selenium, 24)
+})
+
+test('manual barcode product creates per-100g nutrients from serving label', () => {
+  const item = createManualBarcodeProduct('', {
+    name: 'Test Protein Bar',
+    servingGrams: 50,
+    calories: 200,
+    protein: 20,
+    carbohydrates: 18,
+    fat: 7,
+  })
+
+  assert.equal(item.name, 'Test Protein Bar')
+  assert.equal(item.confidenceLabel, 'User-created product')
+  assert.equal(item.nutrientsPer100g.calories, 400)
+  assert.equal(item.nutrientsPer100g.protein, 40)
+})
+
+test('weekly trend analysis finds repeated nutrient gaps', () => {
+  const days = {
+    '2026-07-01': { logs: [{ nutrients: { vitaminC: 10 }, grams: 100 }] },
+    '2026-07-02': { logs: [{ nutrients: { vitaminC: 12 }, grams: 100 }] },
+    '2026-07-03': { logs: [{ nutrients: { vitaminC: 14 }, grams: 100 }] },
+  }
+
+  const trends = analyzeWeeklyTrends(days, { age: 30, gender: 'male', weight: 70, height: 170 })
+
+  assert.equal(trends.loggedDays, 3)
+  assert.ok(trends.low.some((row) => row.key === 'vitaminC'))
 })

@@ -4,7 +4,7 @@ import Layout, { TopBar } from '../components/Layout'
 import { Logo, Disclaimer, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore, useToday } from '../lib/store'
-import { recommend, dayScore, DISCLAIMER } from '../lib/ai'
+import { analyzeWeeklyTrends, recommend, dayScore, DISCLAIMER } from '../lib/ai'
 
 const EMPTY_PROFILE = Object.freeze({})
 
@@ -15,7 +15,8 @@ export default function Recommendations() {
   const profile = state.profile || EMPTY_PROFILE
   const [saved, setSaved] = useState([])
 
-  const recs = useMemo(() => recommend(totals, profile, 4, day), [totals, profile, day])
+  const recs = useMemo(() => recommend(totals, profile, 4, day, { days: state.days }), [totals, profile, day, state.days])
+  const weekly = useMemo(() => analyzeWeeklyTrends(state.days, profile), [state.days, profile])
   const score = dayScore(totals, profile)
 
   return (
@@ -32,6 +33,19 @@ export default function Recommendations() {
       </div>
 
       <div className="gap-18">
+        {weekly.low.length > 0 && (
+          <div className="card soft">
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <div className="icon-circle sm"><Icon name="calendar" size={16} /></div>
+              <div style={{ flex: 1 }}>
+                <div className="h3">Weekly gaps considered</div>
+                <p className="note" style={{ marginTop: 4 }}>
+                  Based on {weekly.loggedDays} logged day{weekly.loggedDays > 1 ? 's' : ''}: {weekly.low.slice(0, 4).map((row) => row.label).join(', ')}.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
         {recs.map((r) => (
           <RecCard key={r.name} rec={r} saved={saved.includes(r.name)} onSave={() => setSaved((s) => s.includes(r.name) ? s.filter((x) => x !== r.name) : [...s, r.name])} />
         ))}

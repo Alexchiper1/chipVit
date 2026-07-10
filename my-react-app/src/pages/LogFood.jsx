@@ -5,8 +5,8 @@ import { Logo, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
 import { sumNutrients, checkFood, recommend } from '../lib/ai'
-import { analyzeBarcode, parseAndAnalyzeMeal } from '../services/nutritionService'
-import { scaleNutrients } from '../utils/nutrientMapper'
+import { analyzeBarcode, createManualBarcodeProduct, parseAndAnalyzeMeal } from '../services/nutritionService'
+import { availableNutrients, scaleNutrients } from '../utils/nutrientMapper'
 import { describePortion, gramsFromPortion, portionUnitOptions, unitLabel } from '../utils/portionUnits'
 
 const EXAMPLES = ['200g salmon with rice and broccoli', '1 steak, 2 eggs, and orange juice', 'turkey sandwich']
@@ -22,8 +22,12 @@ export default function LogFood() {
   const [nextMeal, setNextMeal] = useState(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [lookupError, setLookupError] = useState('')
+  const [manualBarcode, setManualBarcode] = useState('')
+  const [manualProductOpen, setManualProductOpen] = useState(false)
   const [quickAmount, setQuickAmount] = useState(1)
   const [quickUnit, setQuickUnit] = useState('serving')
+  const [recipeText, setRecipeText] = useState('')
+  const [recipeLoading, setRecipeLoading] = useState(false)
 
   async function analyze() {
     if (!text.trim()) return
@@ -46,6 +50,8 @@ export default function LogFood() {
     setScannerOpen(false)
     setLoading(true)
     setLookupError('')
+    setManualBarcode(String(barcode || '').replace(/\D/g, ''))
+    setManualProductOpen(false)
     setItems(null)
     setAdded(false)
     setNextMeal(null)
@@ -55,9 +61,19 @@ export default function LogFood() {
       setItems([product])
     } catch (error) {
       setLookupError(error.message || 'Could not look up that barcode.')
+      setManualProductOpen(true)
     } finally {
       setLoading(false)
     }
+  }
+
+  function saveManualProduct(form) {
+    const product = createManualBarcodeProduct(manualBarcode, form)
+    setText(product.name)
+    setItems([product])
+    setLookupError('')
+    setManualProductOpen(false)
+    setAdded(false)
   }
 
   function addToday() {
@@ -65,7 +81,8 @@ export default function LogFood() {
     const currentDay = store.getDay()
     store.addLogs(items)
     const updatedTotals = sumNutrients([...currentDay.logs, ...items])
-    setNextMeal(recommend(updatedTotals, profile, 1, { ...currentDay, logs: [...currentDay.logs, ...items] })[0])
+    const updatedDay = { ...currentDay, logs: [...currentDay.logs, ...items] }
+    setNextMeal(recommend(updatedTotals, profile, 1, updatedDay, { days: { ...store.state.days, [store.today]: updatedDay } })[0])
     setAdded(true)
   }
 
@@ -76,7 +93,47 @@ export default function LogFood() {
     ))
   }
 
+  function selectAlternative(itemId, alternative) {
+    setItems((current) => current.map((item) => {
+      if (item.id !== itemId) return item
+      const next = {
+        ...item,
+        foodId: alternative.foodId,
+        fdcId: alternative.fdcId,
+        name: alternative.name,
+        emoji: alternative.emoji,
+        tags: alternative.tags || [],
+        nutrientsPer100g: alternative.nutrientsPer100g,
+        source: alternative.source,
+        confidenceLabel: alternative.confidenceLabel,
+        sourceLabel: sourceLabelForAlternative(alternative),
+      }
+      return buildPortionUpdate(next, { amount: item.measureAmount, unit: item.measureUnit })
+    }))
+    setAdded(false)
+  }
+
+  async function addRecipeIngredient(event) {
+    event.preventDefault()
+    if (!recipeText.trim()) return
+    setRecipeLoading(true)
+    try {
+      const detected = await parseAndAnalyzeMeal(recipeText)
+      setItems((current) => [...(current || []), ...detected])
+      setRecipeText('')
+      setAdded(false)
+    } finally {
+      setRecipeLoading(false)
+    }
+  }
+
+  function removeRecipeIngredient(itemId) {
+    setItems((current) => current.filter((item) => item.id !== itemId))
+    setAdded(false)
+  }
+
   const totals = items ? sumNutrients(items) : null
+  const showRecipeBuilder = items?.length > 1 || isRecipeLikeText(text)
 
   return (
     <Layout>
@@ -125,6 +182,14 @@ export default function LogFood() {
         <div className="disclaimer barcode-error"><Icon name="info" size={17} /> {lookupError}</div>
       )}
 
+      {manualProductOpen && (
+        <ManualProductCard
+          barcode={manualBarcode}
+          onCancel={() => setManualProductOpen(false)}
+          onSave={saveManualProduct}
+        />
+      )}
+
       {loading && (
         <div className="card center fade-in"><span className="spinner green" style={{ margin: '0 auto 10px' }} /><div className="sub">Breaking your meal into foods and estimating nutrients…</div></div>
       )}
@@ -141,8 +206,27 @@ export default function LogFood() {
           </div>
           <p className="note" style={{ marginBottom: 12 }}>We found {items.length} item{items.length > 1 ? 's' : ''}</p>
 
+          {showRecipeBuilder && (
+            <RecipeBuilder
+              items={items}
+              recipeText={recipeText}
+              loading={recipeLoading}
+              onTextChange={setRecipeText}
+              onAdd={addRecipeIngredient}
+              onRemove={removeRecipeIngredient}
+            />
+          )}
+
           <div className="gap-14">
-            {items.map((it) => <FoodCard key={it.id} item={it} profile={profile} onPortionChange={updateItemPortion} />)}
+            {items.map((it) => (
+              <FoodCard
+                key={it.id}
+                item={it}
+                profile={profile}
+                onPortionChange={updateItemPortion}
+                onSelectAlternative={selectAlternative}
+              />
+            ))}
           </div>
 
           {/* Totals */}
@@ -217,6 +301,7 @@ function buildPortionUpdate(item, patch) {
     measureUnit: unit,
     portion: describePortion(amount, unit, grams),
     nutrients: scaleNutrients(item.nutrientsPer100g, grams),
+    availableNutrients: availableNutrients(scaleNutrients(item.nutrientsPer100g, grams)),
   }
 }
 
@@ -224,7 +309,18 @@ function textHasExplicitAmount(value) {
   return /\b\d+(?:\.\d+)?\s*(g|gram|grams|kg|ml|l|cup|cups|oz|ounce|ounces|lb|pound|pounds|tbsp|tsp|piece|pieces|slice|slices|serving|servings|bowl|bowls)\b/i.test(value)
 }
 
-function FoodCard({ item, profile, onPortionChange }) {
+function isRecipeLikeText(value) {
+  return /\b(soup|salad|curry|pasta|sandwich|bowl|stew|wrap|plate)\b/i.test(value)
+}
+
+function sourceLabelForAlternative(alternative) {
+  if (alternative.source === 'USDA FoodData Central' || alternative.source === 'USDA + fallback') {
+    return 'Nutrition data from USDA FoodData Central where available.'
+  }
+  return 'Nutrition data from local fallback estimates.'
+}
+
+function FoodCard({ item, profile, onPortionChange, onSelectAlternative }) {
   const [open, setOpen] = useState(false)
   const check = checkFood(item.tags, profile, [item.name, item.foodId])
   const macros = [
@@ -269,8 +365,26 @@ function FoodCard({ item, profile, onPortionChange }) {
       </div>
 
       <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+        {item.confidenceLabel && <span className={`chip confidence-chip ${confidenceClass(item.confidenceLabel)}`}>{item.confidenceLabel}</span>}
         {micros.map((m) => <span key={m.key} className="chip">{m.short}</span>)}
       </div>
+      {item.alternatives?.length > 0 && (
+        <div className="food-alternatives">
+          <div className="note">Confirm food</div>
+          <div className="row food-alternative-list">
+            {item.alternatives.slice(0, 5).map((alternative) => (
+              <button
+                key={`${item.id}_${alternative.foodId}`}
+                className="chip gray food-alternative-chip"
+                type="button"
+                onClick={() => onSelectAlternative(item.id, alternative)}
+              >
+                <span>{alternative.emoji}</span> {alternative.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="food-amount-field">
         <div>
           <div>Amount eaten</div>
@@ -302,6 +416,120 @@ function FoodCard({ item, profile, onPortionChange }) {
         </div>
       )}
     </div>
+  )
+}
+
+function confidenceClass(label) {
+  if (label === 'Exact barcode') return 'exact'
+  if (label === 'USDA match') return 'usda'
+  if (label === 'User-created product') return 'manual'
+  return 'estimate'
+}
+
+function RecipeBuilder({ items, recipeText, loading, onTextChange, onAdd, onRemove }) {
+  return (
+    <div className="card recipe-builder">
+      <div className="between recipe-builder-heading">
+        <div>
+          <div className="h3">Recipe builder</div>
+          <p className="note">Fine tune mixed meals like soup, salad, curry, pasta, and sandwiches.</p>
+        </div>
+        <span className="chip">{items.length} ingredients</span>
+      </div>
+      <div className="recipe-ingredient-list">
+        {items.map((item) => (
+          <div key={`recipe_${item.id}`} className="recipe-ingredient-row">
+            <span>{item.emoji}</span>
+            <span>{item.name}</span>
+            <span className="note">{item.portion}</span>
+            <button type="button" className="icon-btn recipe-remove" onClick={() => onRemove(item.id)} aria-label={`Remove ${item.name}`}>
+              <Icon name="x" size={15} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <form className="row recipe-add-form" onSubmit={onAdd}>
+        <input className="input" placeholder="Add ingredient, e.g. 80g lettuce" value={recipeText} onChange={(event) => onTextChange(event.target.value)} />
+        <button className="btn btn-primary btn-sm recipe-add-button" disabled={!recipeText.trim() || loading}>
+          {loading ? <span className="spinner" /> : <Icon name="plus" size={16} />} Add
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function ManualProductCard({ barcode, onCancel, onSave }) {
+  const [form, setForm] = useState({
+    name: '',
+    brand: '',
+    servingGrams: 100,
+    calories: '',
+    protein: '',
+    carbohydrates: '',
+    fat: '',
+    saturatedFat: '',
+    fibre: '',
+    sugar: '',
+    sodium: '',
+    vitaminC: '',
+    iron: '',
+    calcium: '',
+    potassium: '',
+  })
+  const [error, setError] = useState('')
+
+  function update(key, value) {
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    setError('')
+    try {
+      onSave(form)
+    } catch (err) {
+      setError(err.message || 'Could not save this product.')
+    }
+  }
+
+  return (
+    <form className="card manual-product-card fade-in" onSubmit={submit}>
+      <div className="between manual-product-heading">
+        <div>
+          <div className="h2">Create product manually</div>
+          <p className="sub">Barcode {barcode || 'not provided'} was not found. Add label values once and SimpleVit will reuse them.</p>
+        </div>
+        <button type="button" className="icon-btn" onClick={onCancel}><Icon name="x" size={18} /></button>
+      </div>
+      {error && <div className="disclaimer barcode-error"><Icon name="info" size={17} /> {error}</div>}
+      <div className="manual-product-grid">
+        <Field label="Product name" value={form.name} onChange={(value) => update('name', value)} required />
+        <Field label="Brand" value={form.brand} onChange={(value) => update('brand', value)} />
+        <Field label="Serving grams" type="number" value={form.servingGrams} onChange={(value) => update('servingGrams', value)} required />
+        <Field label="Calories" type="number" value={form.calories} onChange={(value) => update('calories', value)} />
+        <Field label="Protein (g)" type="number" value={form.protein} onChange={(value) => update('protein', value)} />
+        <Field label="Carbs (g)" type="number" value={form.carbohydrates} onChange={(value) => update('carbohydrates', value)} />
+        <Field label="Fat (g)" type="number" value={form.fat} onChange={(value) => update('fat', value)} />
+        <Field label="Sat fat (g)" type="number" value={form.saturatedFat} onChange={(value) => update('saturatedFat', value)} />
+        <Field label="Fibre (g)" type="number" value={form.fibre} onChange={(value) => update('fibre', value)} />
+        <Field label="Sugar (g)" type="number" value={form.sugar} onChange={(value) => update('sugar', value)} />
+        <Field label="Sodium (mg)" type="number" value={form.sodium} onChange={(value) => update('sodium', value)} />
+        <Field label="Vitamin C (mg)" type="number" value={form.vitaminC} onChange={(value) => update('vitaminC', value)} />
+        <Field label="Iron (mg)" type="number" value={form.iron} onChange={(value) => update('iron', value)} />
+        <Field label="Calcium (mg)" type="number" value={form.calcium} onChange={(value) => update('calcium', value)} />
+        <Field label="Potassium (mg)" type="number" value={form.potassium} onChange={(value) => update('potassium', value)} />
+      </div>
+      <button className="btn btn-primary" style={{ marginTop: 14 }}><Icon name="check" size={18} /> Save product</button>
+    </form>
+  )
+}
+
+function Field({ label, value, onChange, type = 'text', required = false }) {
+  return (
+    <label className="manual-field">
+      <span>{label}</span>
+      <input className="input" type={type} step={type === 'number' ? '0.01' : undefined} value={value} required={required} onChange={(event) => onChange(event.target.value)} />
+    </label>
   )
 }
 
