@@ -10,6 +10,19 @@ VITE_SUPABASE_ANON_KEY=your_publishable_anon_key
 VITE_FDC_API_KEY=your_usda_fooddata_central_key
 ```
 
+Optional Support page variables:
+
+```env
+VITE_SUPPORT_EMAIL=hello@simplevit.app
+VITE_DONATION_2_URL=your_2_euro_payment_link
+VITE_DONATION_5_URL=your_5_euro_payment_link
+VITE_DONATION_10_URL=your_10_euro_payment_link
+VITE_DIETICIAN_REPORT_URL=your_paid_report_payment_link
+VITE_SPONSOR_INQUIRY_URL=your_sponsor_form_or_payment_link
+```
+
+If the optional payment links are blank, the Support page opens a pre-filled email instead of checkout.
+
 In Supabase Authentication URL Configuration, set the Site URL to the production HTTPS URL and add the same origin to Redirect URLs. Keep Row Level Security enabled; the included schema limits profiles and daily records to their signed-in owner.
 
 Do not deploy without the two Supabase variables. Without them the app intentionally falls back to browser-only demo storage, which is not a production account system.

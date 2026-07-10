@@ -47,6 +47,7 @@ export default function Settings() {
           value={s.units} onClick={() => cycle('units', ['Metric', 'Imperial'])} />
         <Row icon="leaf" title="Allergies & Restrictions" desc="Manage allergens and dietary preferences" onClick={() => nav('/dietary')} />
         <Row icon="wind" title="Nicotine Tracker" desc="Cigarettes, vape puffs, snus, and nutrition support" onClick={() => nav('/nicotine')} />
+        <Row icon="heart" title="Support SimpleVit" desc="Donations, reports, and sponsor enquiries" onClick={() => nav('/support')} />
       </div>
 
       <div className="card soft center" style={{ margin: '18px 0 14px' }}>

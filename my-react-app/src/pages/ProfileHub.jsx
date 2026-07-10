@@ -12,6 +12,7 @@ const LINKS = [
   { to: '/allergies', icon: 'medical', title: 'Allergies & Intolerances', desc: 'Foods and ingredients to avoid' },
   { to: '/medical', icon: 'medical', title: 'Medical Conditions', desc: 'For safer recommendations' },
   { to: '/nicotine', icon: 'wind', title: 'Nicotine Tracker', desc: 'Cigarettes, vape puffs, snus, and nutrition support' },
+  { to: '/support', icon: 'heart', title: 'Support SimpleVit', desc: 'Donations, reports, and sponsor enquiries' },
   { to: '/settings', icon: 'gear', title: 'Settings', desc: 'Notifications, units, privacy' },
 ]
 
