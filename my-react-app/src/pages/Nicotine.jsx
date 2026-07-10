@@ -33,16 +33,17 @@ export default function Nicotine() {
 
   return (
     <Layout>
+      <div className="nicotine-page">
       <TopBar center={<Logo size={24} />} onBack={() => nav('/profile')} />
 
-      <div className="center" style={{ marginBottom: 18 }}>
+      <div className="center nicotine-heading">
         <h1 className="h1">Nicotine Tracker</h1>
         <p className="sub" style={{ marginTop: 6 }}>
           Count cigarettes, vape puffs, and snus. Aim to reduce and stop, while keeping nutrition supportive.
         </p>
       </div>
 
-      <div className="card soft" style={{ marginBottom: 16 }}>
+      <div className="card soft nicotine-status-card">
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="icon-circle"><Icon name="heart" size={20} style={{ fill: 'var(--green-500)' }} /></div>
           <div style={{ flex: 1 }}>
@@ -52,7 +53,7 @@ export default function Nicotine() {
         </div>
       </div>
 
-      <div className="grid-3 nicotine-grid" style={{ marginBottom: 18 }}>
+      <div className="grid-3 nicotine-grid">
         {TRACKERS.map((tracker) => (
           <CounterCard
             key={tracker.key}
@@ -63,7 +64,7 @@ export default function Nicotine() {
         ))}
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card nicotine-foods-section">
         <div className="row" style={{ marginBottom: 10 }}>
           <Icon name="sparkle" size={18} style={{ color: 'var(--green-600)' }} />
           <span className="h3">Foods to prioritise today</span>
@@ -73,10 +74,10 @@ export default function Nicotine() {
         </p>
         <div className="grid-2 nicotine-food-grid">
           {SUPPORT_FOODS.map((food) => (
-            <div key={food.name} className="card soft flat">
-              <div className="row" style={{ alignItems: 'flex-start' }}>
-                <span style={{ fontSize: 30 }}>{food.emoji}</span>
-                <div>
+            <div key={food.name} className="card soft flat nicotine-food-card">
+              <div className="nicotine-food-content">
+                <span className="nicotine-food-emoji">{food.emoji}</span>
+                <div className="nicotine-food-copy">
                   <div className="h3" style={{ fontSize: 14 }}>{food.name}</div>
                   <div className="chip" style={{ margin: '6px 0' }}>{food.nutrient}</div>
                   <p className="note">{food.text}</p>
@@ -96,20 +97,27 @@ export default function Nicotine() {
           Food cannot undo harm from cigarettes, vaping, or snus. Reducing and stopping nicotine is the best health step; consider professional support if you need help quitting.
         </Disclaimer>
       </div>
+      </div>
     </Layout>
   )
 }
 
 function CounterCard({ tracker, value, onChange }) {
   return (
-    <div className="card center">
-      <div className="icon-circle" style={{ margin: '0 auto 10px' }}><Icon name={tracker.icon} size={20} /></div>
-      <div className="h3">{tracker.label}</div>
-      <div className="note">{tracker.unit} today</div>
-      <div className="h1" style={{ color: 'var(--green-800)', margin: '12px 0' }}>{value}</div>
-      <div className="row" style={{ justifyContent: 'center' }}>
-        <button className="icon-btn" onClick={() => onChange(value - tracker.step)}><Icon name="minus" size={18} /></button>
-        <button className="icon-btn" onClick={() => onChange(value + tracker.step)}><Icon name="plus" size={18} /></button>
+    <div className="card nicotine-counter-card">
+      <div className="nicotine-counter-heading">
+        <div className="icon-circle"><Icon name={tracker.icon} size={20} /></div>
+        <div className="nicotine-counter-label">
+          <div className="h3">{tracker.label}</div>
+          <div className="note">{tracker.unit} today</div>
+        </div>
+      </div>
+      <div className="nicotine-counter-controls">
+        <div className="h1 nicotine-counter-value">{value}</div>
+        <div className="row nicotine-counter-buttons">
+          <button className="icon-btn" aria-label={`Decrease ${tracker.label}`} onClick={() => onChange(value - tracker.step)}><Icon name="minus" size={18} /></button>
+          <button className="icon-btn" aria-label={`Increase ${tracker.label}`} onClick={() => onChange(value + tracker.step)}><Icon name="plus" size={18} /></button>
+        </div>
       </div>
     </div>
   )

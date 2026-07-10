@@ -25,13 +25,14 @@ export default function Medical() {
 
   return (
     <Layout>
+      <div className="editor-page">
       <TopBar center={<Logo size={24} />} onBack={() => nav('/profile')} />
       <div className="center" style={{ marginBottom: 18 }}>
         <h1 className="h1">Medical Conditions</h1>
         <p className="sub" style={{ marginTop: 6 }}>Select any that apply. This helps us give safer, smarter recommendations. 🌱</p>
       </div>
 
-      <div className="grid-2 gap-10" style={{ display: 'grid' }}>
+      <div className="editor-option-grid">
         {CONDITIONS.map((c) => (
           <Option key={c.key} selected={conditions.includes(c.key)} onClick={() => setConditions(toggle(conditions, c.key))} icon={c.emoji} title={c.label} multi />
         ))}
@@ -64,6 +65,7 @@ export default function Medical() {
       <button className="btn btn-primary" onClick={() => { void save() }} disabled={saved}>
         {saved ? <><Icon name="check" size={18} /> Saved!</> : <>Save & Continue <Icon name="next" size={18} /></>}
       </button>
+      </div>
     </Layout>
   )
 }

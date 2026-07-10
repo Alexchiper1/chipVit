@@ -15,6 +15,9 @@ import Dietary from './pages/Dietary'
 import Nicotine from './pages/Nicotine'
 import Settings from './pages/Settings'
 import ProfileHub from './pages/ProfileHub'
+import EditProfile from './pages/EditProfile'
+import Allergies from './pages/Allergies'
+import Religion from './pages/Religion'
 
 // Require a signed-in user with a completed profile for app pages.
 function Protected({ children }) {
@@ -43,6 +46,9 @@ function AppRoutes() {
         <Route path="/nicotine" element={<Protected><Nicotine /></Protected>} />
         <Route path="/settings" element={<Protected><Settings /></Protected>} />
         <Route path="/profile" element={<Protected><ProfileHub /></Protected>} />
+        <Route path="/profile/edit" element={<Protected><EditProfile /></Protected>} />
+        <Route path="/allergies" element={<Protected><Allergies /></Protected>} />
+        <Route path="/religion" element={<Protected><Religion /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {store.state.pendingImport && <ImportPrompt />}

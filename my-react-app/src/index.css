@@ -178,13 +178,13 @@ a {
 .screen {
   flex: 1;
   overflow-y: auto;
-  padding: 22px 20px 120px;
+  padding: 22px 20px calc(132px + env(safe-area-inset-bottom, 0px));
   position: relative;
   z-index: 1;
 }
 
 .screen.no-nav {
-  padding-bottom: 30px;
+  padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Decorative leaves in corners */
@@ -335,13 +335,6 @@ a {
   overflow: visible;
 }
 
-@media (max-width: 520px) {
-  .nicotine-grid,
-  .nicotine-food-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
@@ -479,6 +472,136 @@ a {
 .input::placeholder,
 .textarea::placeholder {
   color: #b3bdb6;
+}
+
+/* ---------- Profile editors ---------- */
+.editor-page {
+  width: min(100%, 820px);
+  margin: 0 auto;
+}
+
+.editor-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.editor-heading .sub,
+.editor-title .sub {
+  margin-top: 6px;
+}
+
+.editor-title {
+  margin-bottom: 20px;
+}
+
+.editor-field-grid,
+.editor-option-grid,
+.editor-gender-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.editor-field-grid + .editor-section,
+.editor-section + .editor-field-grid {
+  margin-top: 12px;
+}
+
+.editor-field {
+  min-width: 0;
+}
+
+.editor-field .field-label,
+.editor-section .field-label {
+  margin-bottom: 10px;
+}
+
+.editor-gender-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.editor-input-unit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.editor-input-unit .input {
+  min-width: 0;
+}
+
+.editor-note {
+  margin-top: 16px;
+}
+
+.editor-save {
+  margin-top: 18px;
+}
+
+/* ---------- Nicotine tracker ---------- */
+.nicotine-page {
+  width: min(100%, 920px);
+  margin: 0 auto;
+}
+
+.nicotine-heading {
+  margin-bottom: 18px;
+}
+
+.nicotine-status-card {
+  margin-bottom: 16px;
+}
+
+.nicotine-grid {
+  margin-bottom: 18px;
+}
+
+.nicotine-counter-card {
+  text-align: center;
+  min-width: 0;
+}
+
+.nicotine-counter-heading .icon-circle {
+  margin: 0 auto 10px;
+}
+
+.nicotine-counter-value {
+  color: var(--green-800);
+  margin: 12px 0;
+}
+
+.nicotine-counter-buttons {
+  justify-content: center;
+}
+
+.nicotine-foods-section {
+  margin-bottom: 16px;
+}
+
+.nicotine-food-card {
+  min-width: 0;
+}
+
+.nicotine-food-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.nicotine-food-emoji {
+  flex: 0 0 auto;
+  font-size: 30px;
+}
+
+.nicotine-food-copy {
+  min-width: 0;
+}
+
+.nicotine-food-copy .h3,
+.nicotine-food-copy .note {
+  overflow-wrap: anywhere;
 }
 
 /* selectable option chips/cards */
@@ -654,16 +777,16 @@ a {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  width: min(100vw, 460px);
+  width: min(100%, 460px);
   bottom: 0;
-  height: 78px;
+  min-height: 78px;
   background: var(--nav-bg);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 0 8px 6px;
+  padding: 0 8px calc(6px + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   box-sizing: border-box;
 }
@@ -844,6 +967,95 @@ a {
 }
 
 @media (max-width: 520px) {
+  .dashboard-duo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-summary-card {
+    margin-bottom: 16px !important;
+  }
+
+  .editor-heading {
+    align-items: flex-start;
+  }
+
+  .editor-heading .h1,
+  .editor-title .h1 {
+    font-size: 26px;
+  }
+
+  .editor-field-grid,
+  .editor-option-grid,
+  .editor-gender-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-gender-grid .opt {
+    min-height: 52px;
+    height: auto;
+  }
+
+  .grid-3.nicotine-grid,
+  .grid-2.nicotine-food-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nicotine-counter-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 15px;
+    text-align: left;
+  }
+
+  .nicotine-counter-heading,
+  .nicotine-counter-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .nicotine-counter-heading {
+    min-width: 0;
+  }
+
+  .nicotine-counter-heading .icon-circle {
+    margin: 0;
+  }
+
+  .nicotine-counter-label {
+    min-width: 0;
+  }
+
+  .nicotine-counter-controls {
+    flex: 0 0 auto;
+  }
+
+  .nicotine-counter-value {
+    min-width: 24px;
+    margin: 0;
+    text-align: center;
+  }
+
+  .nicotine-counter-buttons {
+    gap: 6px;
+  }
+
+  .nicotine-counter-buttons .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .nicotine-food-card {
+    padding: 16px;
+  }
+
+  .nicotine-food-copy .chip {
+    white-space: normal;
+    text-align: left;
+  }
+
   .modal-backdrop {
     padding: 16px;
   }
@@ -851,6 +1063,17 @@ a {
   .modal-card {
     width: 100%;
     max-height: calc(100vh - 32px);
+  }
+}
+
+@media (max-width: 360px) {
+  .screen {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .card {
+    padding: 15px;
   }
 }
 

@@ -105,7 +105,7 @@ export default function Dashboard() {
       </div>
 
       {/* Water + Score row */}
-      <div className="grid-2" style={{ marginBottom: 18 }}>
+      <div className="grid-2 dashboard-duo-grid" style={{ marginBottom: 18 }}>
         <div className="card">
           <div className="row"><div className="icon-circle sm blue"><Icon name="drop" size={16} /></div><span className="h3">Water</span></div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, margin: '8px 0 6px' }}>
@@ -123,7 +123,7 @@ export default function Dashboard() {
       </div>
 
       {/* Low / High */}
-      <div className="grid-2" style={{ marginBottom: 18, alignItems: 'start' }}>
+      <div className="grid-2 dashboard-duo-grid" style={{ marginBottom: 18, alignItems: 'start' }}>
         <div className="card">
           <div className="row" style={{ marginBottom: 10, color: 'var(--orange)' }}><Icon name="arrowDown" size={17} /><span className="h3" style={{ color: 'var(--orange)' }}>Nutrients low</span></div>
           <div className="gap-10">
@@ -141,7 +141,7 @@ export default function Dashboard() {
       </div>
 
       {/* AI summary */}
-      <div className="card soft" style={{ marginBottom: 8 }}>
+      <div className="card soft dashboard-summary-card" style={{ marginBottom: 8 }}>
         <div className="row" style={{ marginBottom: 8 }}>
           <Icon name="sparkle" size={18} style={{ color: 'var(--green-600)' }} />
           <span className="h3">AI nutrition summary</span>

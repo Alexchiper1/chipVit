@@ -6,8 +6,10 @@ import { useStore } from '../lib/store'
 import { getTargets } from '../data/targets'
 
 const LINKS = [
-  { to: '/setup', icon: 'user', title: 'Edit Profile', desc: 'Name, age, body metrics' },
-  { to: '/dietary', icon: 'leaf', title: 'Dietary & Religion', desc: 'Preferences and allergies' },
+  { to: '/profile/edit', icon: 'user', title: 'Personal Details', desc: 'Name, age, gender and body metrics' },
+  { to: '/dietary', icon: 'leaf', title: 'Dietary Preferences', desc: 'Diet and food preferences' },
+  { to: '/religion', icon: 'shield', title: 'Religion & Culture', desc: 'Religious and cultural food rules' },
+  { to: '/allergies', icon: 'medical', title: 'Allergies & Intolerances', desc: 'Foods and ingredients to avoid' },
   { to: '/medical', icon: 'medical', title: 'Medical Conditions', desc: 'For safer recommendations' },
   { to: '/nicotine', icon: 'wind', title: 'Nicotine Tracker', desc: 'Cigarettes, vape puffs, snus, and nutrition support' },
   { to: '/settings', icon: 'gear', title: 'Settings', desc: 'Notifications, units, privacy' },
