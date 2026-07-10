@@ -101,11 +101,6 @@ export default function Auth() {
         </button>
       </div>
 
-      <div className="divider" style={{ margin: '22px 0 14px' }} />
-      <button className="btn btn-ghost" onClick={() => { store.seedDemo(); nav('/dashboard') }}>
-        <Icon name="sparkle" size={17} /> Explore with demo data (Priya)
-      </button>
-      <p className="note center" style={{ marginTop: 10 }}>Loads a sample profile and a week of meals so you can see everything working.</p>
     </Layout>
   )
 }
