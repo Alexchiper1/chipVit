@@ -2,6 +2,7 @@ import { searchFallbackFoods } from '../data/foodDatabase'
 import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser'
 import { availableNutrients, mapFdcNutrientsToSimpleVit, mergeNutrients, normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper'
 import { mapOpenFoodFactsNutrients } from '../utils/openFoodFacts'
+import { defaultPortionMeasure, describePortion } from '../utils/portionUnits'
 
 const API_BASE = 'https://api.nal.usda.gov/fdc/v1'
 const CACHE_KEY = 'simplevit_fdc_cache_v1'
@@ -48,6 +49,7 @@ export async function analyzeBarcode(rawBarcode) {
   ].filter(Boolean).join(' '))
   const nutrientsPer100g = normalizeNutrients(mapOpenFoodFactsNutrients(product.nutriments || {}))
   const nutrients = scaleNutrients(nutrientsPer100g, grams)
+  const measure = { amount: 1, unit: 'serving' }
   const item = {
     id: `barcode_${barcode}_${Math.random().toString(36).slice(2, 7)}`,
     foodId: `barcode_${barcode}`,
@@ -59,6 +61,9 @@ export async function analyzeBarcode(rawBarcode) {
     emoji: emojiFor(tags),
     tags,
     grams: Math.round(grams),
+    measureAmount: measure.amount,
+    measureUnit: measure.unit,
+    servingGrams: Math.round(grams),
     portion: product.serving_size || `${Math.round(grams)} g`,
     nutrientsPer100g,
     nutrients,
@@ -126,6 +131,9 @@ export async function getBestFoodMatch(query, parsedPart = {}) {
   const best = selectBestMatch(matches, query)
   const fallback = pickFallbackMatch(query, best?.name)
   if (!best && !fallback) return null
+  if (fallback && isSimpleWholeFoodQuery(query) && isExactFallbackMatch(fallback, query)) {
+    return buildItemFromFood(fallback, parsedPart, query)
+  }
   if (!best) return buildItemFromFood(fallback, parsedPart, query)
 
   if (best.fdcId && fallback && shouldUseFallbackInstead(best, matches, query)) {
@@ -143,6 +151,8 @@ function buildItemFromFood(food, parsedPart = {}, query = '') {
     ? parsedPart.quantity.amount * defaultGrams
     : parsedPart.grams || defaultGrams
   const nutrients = scaleNutrients(food.nutrientsPer100g, grams)
+  const measure = defaultPortionMeasure(grams, parsedPart.quantity)
+  const foodWithServing = { ...food, defaultGrams }
   return {
     id: `${food.id || food.fdcId || slug(food.name)}_${Math.random().toString(36).slice(2, 7)}`,
     foodId: food.id || food.fdcId || slug(food.name),
@@ -151,12 +161,15 @@ function buildItemFromFood(food, parsedPart = {}, query = '') {
     emoji: emojiFor(food.tags || []),
     tags: food.tags || [],
     grams: Math.round(grams),
-    portion: `${Math.round(grams)} g`,
+    measureAmount: measure.amount,
+    measureUnit: measure.unit,
+    servingGrams: defaultGrams,
+    portion: describePortion(measure.amount, measure.unit, grams),
     nutrientsPer100g: food.nutrientsPer100g,
     nutrients,
     availableNutrients: availableNutrients(nutrients),
     source: food.source || 'local-fallback',
-    sourceLabel: buildSourceLabel(food),
+    sourceLabel: buildSourceLabel(foodWithServing),
   }
 }
 
@@ -300,6 +313,11 @@ function setCache(key, value) {
   } catch {
     // Ignore cache write failures.
   }
+}
+
+function isExactFallbackMatch(food, query) {
+  const text = query.toLowerCase().trim()
+  return food.name?.toLowerCase() === text || food.aliases?.includes(text)
 }
 
 function getNamedCache(storageKey, key) {

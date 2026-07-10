@@ -3,6 +3,7 @@ import test from 'node:test'
 import { searchFallbackFoods } from '../src/data/foodDatabase.js'
 import { parseFoodInput } from '../src/utils/foodParser.js'
 import { mapOpenFoodFactsNutrients } from '../src/utils/openFoodFacts.js'
+import { gramsFromPortion } from '../src/utils/portionUnits.js'
 
 test('100g cooked chicken breast includes the requested nutrient profile', () => {
   const chicken = searchFallbackFoods('chicken breast')[0]
@@ -34,6 +35,21 @@ test('common cuts, salads, soups, and vegetables have offline matches', () => {
   for (const food of ['tomahawk steak', 'chicken wings', 'caesar salad', 'vegetable soup', 'sweet potato']) {
     assert.ok(searchFallbackFoods(food).length > 0, `${food} should have a fallback match`)
   }
+})
+
+test('steak resolves to beef steak offline', () => {
+  const steak = searchFallbackFoods('steak')[0]
+
+  assert.equal(steak.name, 'Beef steak')
+})
+
+test('portion units convert to grams for recalculating nutrients', () => {
+  const steak = searchFallbackFoods('steak')[0]
+
+  assert.equal(Math.round(gramsFromPortion(1, 'serving', steak)), 150)
+  assert.equal(Math.round(gramsFromPortion(2, 'oz', steak)), 57)
+  assert.equal(Math.round(gramsFromPortion(0.5, 'lb', steak)), 227)
+  assert.equal(Math.round(gramsFromPortion(1, 'cup', steak)), 140)
 })
 
 test('Open Food Facts nutrients convert grams to SimpleVit units', () => {

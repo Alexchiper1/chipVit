@@ -624,6 +624,33 @@ a {
   flex: 0 0 auto;
 }
 
+.log-entry-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 14px;
+  align-items: start;
+}
+
+.log-food-side,
+.log-portion-side {
+  min-width: 0;
+}
+
+.log-food-textarea {
+  min-height: 84px;
+}
+
+.log-portion-side {
+  border: 1px solid var(--green-100);
+  border-radius: 18px;
+  background: var(--green-50);
+  padding: 14px;
+}
+
+.log-portion-note {
+  margin-top: 9px;
+}
+
 .food-result-image {
   width: 54px;
   height: 54px;
@@ -656,22 +683,93 @@ a {
 }
 
 .food-amount-input {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(72px, 96px) minmax(92px, 132px);
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--ink);
+  flex: 0 1 238px;
+  min-width: 0;
 }
 
-.food-amount-input input {
-  width: 76px;
+.food-amount-input input,
+.unit-picker-button {
+  width: 100%;
   min-height: 38px;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 7px 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
+}
+
+.food-amount-input input {
   text-align: right;
+}
+
+.unit-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.unit-picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.unit-picker-button.open,
+.unit-picker-button:focus-visible {
+  border-color: var(--green-500);
+  box-shadow: 0 0 0 4px var(--green-50);
+}
+
+.unit-picker-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(220px, 72vw);
+  max-height: 270px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--green-100);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.unit-picker-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.unit-picker-option span:first-child {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.unit-picker-option:hover,
+.unit-picker-option.selected {
+  background: var(--green-50);
+  color: var(--green-700);
+}
+
+.unit-picker-option.selected span:first-child {
+  color: var(--green-700);
 }
 
 /* ---------- Landing page ---------- */
@@ -1224,6 +1322,31 @@ a {
 }
 
 @media (max-width: 520px) {
+  .log-entry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .log-portion-side {
+    padding: 12px;
+  }
+
+  .food-amount-field {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .food-amount-input {
+    flex-basis: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(104px, 0.85fr);
+    width: 100%;
+  }
+
+  .unit-picker-menu {
+    left: 0;
+    right: auto;
+    width: 100%;
+  }
+
   .dashboard-duo-grid {
     grid-template-columns: 1fr;
   }

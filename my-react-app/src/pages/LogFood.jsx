@@ -7,6 +7,7 @@ import { useStore } from '../lib/store'
 import { sumNutrients, checkFood, recommend } from '../lib/ai'
 import { analyzeBarcode, parseAndAnalyzeMeal } from '../services/nutritionService'
 import { scaleNutrients } from '../utils/nutrientMapper'
+import { describePortion, gramsFromPortion, portionUnitOptions, unitLabel } from '../utils/portionUnits'
 
 const EXAMPLES = ['200g salmon with rice and broccoli', '1 steak, 2 eggs, and orange juice', 'turkey sandwich']
 
@@ -21,6 +22,8 @@ export default function LogFood() {
   const [nextMeal, setNextMeal] = useState(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [lookupError, setLookupError] = useState('')
+  const [quickAmount, setQuickAmount] = useState(1)
+  const [quickUnit, setQuickUnit] = useState('serving')
 
   async function analyze() {
     if (!text.trim()) return
@@ -30,7 +33,10 @@ export default function LogFood() {
     setNextMeal(null)
     try {
       const detected = await parseAndAnalyzeMeal(text)
-      setItems(detected)
+      const shouldApplyQuickPortion = detected.length === 1 && !textHasExplicitAmount(text)
+      setItems(shouldApplyQuickPortion
+        ? detected.map((item) => buildPortionUpdate(item, { amount: quickAmount, unit: quickUnit }))
+        : detected)
     } finally {
       setLoading(false)
     }
@@ -63,11 +69,11 @@ export default function LogFood() {
     setAdded(true)
   }
 
-  function updateItemGrams(itemId, nextGrams) {
-    const grams = Math.max(1, Math.min(10000, Number(nextGrams) || 1))
+  function updateItemPortion(itemId, patch) {
     setItems((current) => current.map((item) => item.id === itemId
-      ? { ...item, grams, portion: `${Math.round(grams)} g`, nutrients: scaleNutrients(item.nutrientsPer100g, grams) }
-      : item))
+      ? buildPortionUpdate(item, patch)
+      : item,
+    ))
   }
 
   const totals = items ? sumNutrients(items) : null
@@ -81,8 +87,23 @@ export default function LogFood() {
       </div>
 
       <div className="card" style={{ marginBottom: 18 }}>
-        <label className="field-label" style={{ color: 'var(--green-700)' }}>What did you eat?</label>
-        <textarea className="textarea" placeholder="e.g. 200g salmon with rice and broccoli" value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="log-entry-grid">
+          <div className="log-food-side">
+            <label className="field-label" style={{ color: 'var(--green-700)' }}>Food</label>
+            <textarea className="textarea log-food-textarea" placeholder="e.g. steak, banana, chicken breast" value={text} onChange={(e) => setText(e.target.value)} />
+          </div>
+          <div className="log-portion-side">
+            <label className="field-label" style={{ color: 'var(--green-700)' }}>Amount</label>
+            <PortionControl
+              amount={quickAmount}
+              unit={quickUnit}
+              label="Food amount"
+              onAmountChange={setQuickAmount}
+              onUnitChange={setQuickUnit}
+            />
+            <p className="note log-portion-note">Used when you enter one food without a typed amount.</p>
+          </div>
+        </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
           <button className="btn btn-outline btn-sm barcode-open-btn" type="button" onClick={() => setScannerOpen(true)}>
             <Icon name="scan" size={18} /> Scan barcode
@@ -121,7 +142,7 @@ export default function LogFood() {
           <p className="note" style={{ marginBottom: 12 }}>We found {items.length} item{items.length > 1 ? 's' : ''}</p>
 
           <div className="gap-14">
-            {items.map((it) => <FoodCard key={it.id} item={it} profile={profile} onGramsChange={updateItemGrams} />)}
+            {items.map((it) => <FoodCard key={it.id} item={it} profile={profile} onPortionChange={updateItemPortion} />)}
           </div>
 
           {/* Totals */}
@@ -185,7 +206,25 @@ export default function LogFood() {
   )
 }
 
-function FoodCard({ item, profile, onGramsChange }) {
+function buildPortionUpdate(item, patch) {
+  const amount = Math.max(0.01, Math.min(10000, Number(patch.amount ?? item.measureAmount ?? item.grams) || 1))
+  const unit = patch.unit || item.measureUnit || 'g'
+  const grams = Math.max(1, Math.min(10000, gramsFromPortion(amount, unit, item)))
+  return {
+    ...item,
+    grams: Math.round(grams),
+    measureAmount: amount,
+    measureUnit: unit,
+    portion: describePortion(amount, unit, grams),
+    nutrients: scaleNutrients(item.nutrientsPer100g, grams),
+  }
+}
+
+function textHasExplicitAmount(value) {
+  return /\b\d+(?:\.\d+)?\s*(g|gram|grams|kg|ml|l|cup|cups|oz|ounce|ounces|lb|pound|pounds|tbsp|tsp|piece|pieces|slice|slices|serving|servings|bowl|bowls)\b/i.test(value)
+}
+
+function FoodCard({ item, profile, onPortionChange }) {
   const [open, setOpen] = useState(false)
   const check = checkFood(item.tags, profile, [item.name, item.foodId])
   const macros = [
@@ -232,12 +271,19 @@ function FoodCard({ item, profile, onGramsChange }) {
       <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
         {micros.map((m) => <span key={m.key} className="chip">{m.short}</span>)}
       </div>
-      <label className="food-amount-field">
-        <span>Amount eaten</span>
-        <span className="food-amount-input">
-          <input type="number" min="1" max="10000" inputMode="decimal" value={item.grams} onChange={(event) => onGramsChange(item.id, event.target.value)} /> g
-        </span>
-      </label>
+      <div className="food-amount-field">
+        <div>
+          <div>Amount eaten</div>
+          <div className="note">{item.portion}</div>
+        </div>
+        <PortionControl
+          amount={item.measureAmount ?? item.grams}
+          unit={item.measureUnit || 'g'}
+          label={`${item.name} amount`}
+          onAmountChange={(amount) => onPortionChange(item.id, { amount })}
+          onUnitChange={(unit) => onPortionChange(item.id, { unit })}
+        />
+      </div>
       <div className="note" style={{ marginTop: 10 }}>{item.sourceLabel || 'Nutrition data from USDA FoodData Central where available.'}</div>
 
       {!check.ok && (
@@ -255,6 +301,58 @@ function FoodCard({ item, profile, onGramsChange }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function PortionControl({ amount, unit, label, onAmountChange, onUnitChange }) {
+  const [open, setOpen] = useState(false)
+  const selected = portionUnitOptions().find((option) => option.key === unit) || portionUnitOptions()[0]
+
+  return (
+    <div className="food-amount-input">
+      <input
+        type="number"
+        min="0.01"
+        max="10000"
+        step="0.01"
+        inputMode="decimal"
+        aria-label={label}
+        value={amount}
+        onChange={(event) => onAmountChange(event.target.value)}
+      />
+      <div className="unit-picker">
+        <button
+          className={`unit-picker-button ${open ? 'open' : ''}`}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span>{selected.short}</span>
+          <Icon name="chevronDown" size={15} />
+        </button>
+        {open && (
+          <div className="unit-picker-menu" role="listbox">
+            {portionUnitOptions().map((option) => (
+              <button
+                key={option.key}
+                className={`unit-picker-option ${option.key === unit ? 'selected' : ''}`}
+                type="button"
+                role="option"
+                aria-selected={option.key === unit}
+                onClick={() => {
+                  onUnitChange(option.key)
+                  setOpen(false)
+                }}
+              >
+                <span>{option.short}</span>
+                <span>{unitLabel(option.key)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
