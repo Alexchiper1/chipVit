@@ -134,14 +134,14 @@ function StepPrefs({ p, set }) {
       <h1 className="h1 center">Dietary & Religion</h1>
       <p className="sub center" style={{ margin: '8px 0 8px' }}>Choose the exact rules you'd like us to follow. We never assume based on background.</p>
       <p className="section-title" style={{ marginBottom: 10 }}>Dietary & Religious Preferences</p>
-      <div className="grid-2 gap-10" style={{ display: 'grid' }}>
+      <div className="grid-2 gap-10 setup-diet-grid" style={{ display: 'grid' }}>
         {DIETS.map((d) => (
           <Option key={d.key} selected={p.diets.includes(d.key)} onClick={() => set({ diets: toggle(p.diets, d.key) })} icon={d.emoji} title={d.label} multi />
         ))}
       </div>
 
       <p className="section-title" style={{ margin: '20px 0 10px' }}>Allergies & Intolerances</p>
-      <div className="grid-3">
+      <div className="grid-3 setup-allergy-grid">
         {ALLERGIES.map((a) => (
           <Option key={a.key} selected={p.allergies.includes(a.key)} onClick={() => set({ allergies: toggle(p.allergies, a.key) })} icon={a.emoji} title={a.label} multi />
         ))}

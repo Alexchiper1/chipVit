@@ -55,8 +55,8 @@ export function ScoreRing({ score = 0, size = 84, label }) {
 /* Selectable option button (single or multi select) */
 export function Option({ selected, onClick, children, title, desc, icon, multi }) {
   return (
-    <button type="button" className={`opt ${selected ? 'selected' : ''}`} onClick={onClick}>
-      {icon && <span style={{ fontSize: 22 }}>{icon}</span>}
+    <button type="button" className={`opt ${multi ? 'multi' : ''} ${selected ? 'selected' : ''}`} onClick={onClick}>
+      {icon && <span className="opt-icon" style={{ fontSize: 22 }}>{icon}</span>}
       <span className="stack" style={{ flex: 1 }}>
         {title ? <span className="opt-title">{title}</span> : children}
         {desc && <span className="opt-desc">{desc}</span>}
