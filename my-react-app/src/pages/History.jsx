@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
-import { Bar, SectionHead, Empty } from '../components/ui'
+import { SectionHead, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
 import { sumNutrients, dayScore, analyzeDay } from '../lib/ai'
@@ -9,11 +8,11 @@ import { NUTRIENT_MAP } from '../data/nutrients'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const key = (d) => d.toISOString().slice(0, 10)
+const EMPTY_PROFILE = Object.freeze({})
 
 export default function History() {
-  const nav = useNavigate()
   const { state, getDay } = useStore()
-  const profile = state.profile || {}
+  const profile = state.profile || EMPTY_PROFILE
   const [cursor, setCursor] = useState(() => new Date())
   const [selected, setSelected] = useState(() => key(new Date()))
 
@@ -32,7 +31,6 @@ export default function History() {
   const week = useMemo(() => computeWeek(days, profile), [days, profile])
 
   const selectedDay = getDay(selected)
-  const selectedTotals = sumNutrients(selectedDay.logs)
 
   return (
     <Layout>

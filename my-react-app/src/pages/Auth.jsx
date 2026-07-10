@@ -19,7 +19,7 @@ export default function Auth() {
   const [notice, setNotice] = useState('')
 
   const isSignup = mode === 'signup'
-  const valid = email.includes('@') && password.length >= 4 && (!isSignup || name.trim())
+  const valid = email.includes('@') && password.length >= 8 && (!isSignup || name.trim())
   const redirectTo = loc.state?.from || '/dashboard'
 
   useEffect(() => {
@@ -77,16 +77,16 @@ export default function Auth() {
         {isSignup && (
           <div>
             <label className="field-label"><Icon name="user" size={17} /> Full name</label>
-            <input className="input" placeholder="Enter your name" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input" autoComplete="name" placeholder="Enter your name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         )}
         <div>
           <label className="field-label"><Icon name="bell" size={17} /> Email</label>
-          <input className="input" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
           <label className="field-label"><Icon name="lock" size={17} /> Password</label>
-          <input className="input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input className="input" type="password" minLength={8} autoComplete={isSignup ? 'new-password' : 'current-password'} placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
 
         <button className="btn btn-primary" disabled={!valid || loading}>

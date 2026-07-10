@@ -22,6 +22,8 @@ cp .env.example .env
 
 On the sign-in screen, tap **“Explore with demo data (Priya)”** to load a sample profile + a week of meals and see every feature working.
 
+Packaged foods can also be scanned by EAN/UPC barcode. SimpleVit uses Open Food Facts for the exact product, supports manual barcode entry, and recalculates all available nutrients when the eaten amount changes.
+
 ## Features
 
 - **Landing / auth / 4-step profile setup** (body metrics, diet & religion, allergies, medical conditions)
@@ -70,5 +72,9 @@ With Supabase configured, SimpleVit uses:
 
 `user`, `profile`, `days[YYYY-MM-DD] = { logs[], water, cigarettes, vapePuffs, snus, notes }`, `settings` — mirroring the
 Users / Profiles / FoodLogs / DailyNutrition / Recommendations / NicotineLog tables from the brief.
+
+## Deploy
+
+See `DEPLOYMENT.md` for the release checklist. Netlify, Vercel, and generic static-host SPA routing files are included. Camera scanning requires a deployed HTTPS site; manual barcode entry remains available when camera access is unavailable.
 
 > SimpleVit provides general nutrition guidance only and is not a substitute for professional medical advice.

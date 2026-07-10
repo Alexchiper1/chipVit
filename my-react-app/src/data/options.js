@@ -22,6 +22,7 @@ export const ALLERGIES = [
   { key: 'shellfish', label: 'Shellfish', emoji: '🦐' },
   { key: 'eggs', label: 'Eggs', emoji: '🥚' },
   { key: 'soy', label: 'Soy', emoji: '🫘' },
+  { key: 'custom', label: 'Other / Custom', emoji: '✍️' },
 ]
 
 export const CONDITIONS = [

@@ -151,6 +151,8 @@ function profilePayload(user, profile = {}) {
     diets: profile.diets || [],
     allergies: profile.allergies || [],
     custom_diet: profile.custom_diet || '',
+    custom_allergies: profile.custom_allergies || '',
+    custom_religion: profile.custom_religion || '',
     conditions: profile.conditions || [],
     custom_condition: profile.custom_condition || '',
   }
@@ -466,6 +468,8 @@ export function StoreProvider({ children }) {
   return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>
 }
 
+// Hooks intentionally share this module with their provider to keep one context instance.
+// oxlint-disable-next-line react/only-export-components
 export function useStore() {
   const ctx = useContext(StoreContext)
   if (!ctx) throw new Error('useStore must be used inside StoreProvider')
@@ -473,6 +477,7 @@ export function useStore() {
 }
 
 // Convenience: today's totals
+// oxlint-disable-next-line react/only-export-components
 export function useToday() {
   const { getDay } = useStore()
   const day = getDay()
@@ -520,6 +525,9 @@ function buildDemoState() {
     weight: 65,
     diets: ['vegetarian'],
     allergies: [],
+    custom_diet: '',
+    custom_allergies: '',
+    custom_religion: '',
     conditions: ['low_iron'],
     custom_condition: '',
   }

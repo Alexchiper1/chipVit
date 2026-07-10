@@ -6,7 +6,7 @@ import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
 import { DIETS, toggle } from '../data/options'
 
-const RELIGIOUS_KEYS = ['halal', 'kosher', 'no_beef']
+const RELIGIOUS_KEYS = ['halal', 'kosher', 'no_beef', 'custom_religion']
 const DIET_OPTIONS = DIETS.filter((diet) => !RELIGIOUS_KEYS.includes(diet.key))
 
 export default function Dietary() {
@@ -20,7 +20,7 @@ export default function Dietary() {
   async function save() {
     setSaving(true)
     const religiousChoices = (profile.diets || []).filter((key) => RELIGIOUS_KEYS.includes(key))
-    await store.saveProfile({ diets: [...religiousChoices, ...diets], custom_diet: custom })
+    await store.saveProfile({ diets: [...religiousChoices, ...diets], custom_diet: diets.includes('custom') ? custom.trim() : '' })
     nav('/profile')
   }
 
@@ -41,8 +41,9 @@ export default function Dietary() {
 
         {diets.includes('custom') && (
           <div className="card fade-in" style={{ marginTop: 14 }}>
-            <label className="field-label"><Icon name="gear" size={16} /> Your custom restriction</label>
-            <input className="input" placeholder="For example: no pork or no shellfish" value={custom} onChange={(event) => setCustom(event.target.value)} />
+            <label className="field-label"><Icon name="gear" size={16} /> Foods you do not eat</label>
+            <input className="input" placeholder="For example: chicken, pork, lettuce" value={custom} onChange={(event) => setCustom(event.target.value)} />
+            <p className="note">Use commas between items. Matching meals will not be recommended.</p>
           </div>
         )}
 

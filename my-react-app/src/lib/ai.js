@@ -3,6 +3,8 @@ import { FALLBACK_FOODS } from '../data/foodDatabase'
 import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients'
 import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets'
 import { mergeNutrients, scaleNutrients } from '../utils/nutrientMapper'
+import { findCustomExclusionConflicts, findPresetConflicts } from '../utils/exclusions'
+export { parseExclusionText } from '../utils/exclusions'
 
 /* ============================================================
    FOOD PARSING  — "200g chicken breast and 1 cup of rice"
@@ -12,11 +14,6 @@ const WORD_NUM = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
   half: 0.5, quarter: 0.25,
 }
-const UNIT_WORDS = ['g', 'gram', 'grams', 'kg', 'ml', 'l', 'cup', 'cups', 'bowl', 'bowls',
-  'glass', 'glasses', 'slice', 'slices', 'piece', 'pieces', 'medium', 'small', 'large',
-  'handful', 'egg', 'eggs', 'fillet', 'fillets', 'can', 'cans', 'serving', 'servings',
-  'tbsp', 'tsp', 'breast', 'steak', 'pot', 'block', 'half', 'plate']
-
 const UNIT_ALIAS = {
   grams: 'g', gram: 'g', cups: 'cup', bowls: 'bowl', glasses: 'glass', slices: 'slice',
   pieces: 'piece', eggs: 'egg', fillets: 'fillet', cans: 'can', servings: 'serving', plate: 'serving',
@@ -84,7 +81,7 @@ export function scaleFood(food, qty, unit) {
   }
   enrichDerivedNutrients(nutrients, food, factor)
 
-  const portionLabel = formatPortion(qty, unit, grams, food)
+  const portionLabel = formatPortion(qty, unit, grams)
 
   return {
     id: food.id + '_' + Math.random().toString(36).slice(2, 7),
@@ -146,7 +143,7 @@ function enrichDerivedNutrients(nutrients, food, factor) {
   setIfMissing('alcohol', 0)
 }
 
-function formatPortion(qty, unit, grams, food) {
+function formatPortion(qty, unit, grams) {
   if (unit === 'g') return `${Math.round(grams)} g`
   if (unit === 'ml') return `${Math.round(grams)} ml`
   const unitName = qty === 1 ? unit : unit + (unit.endsWith('s') ? '' : 's')
@@ -294,41 +291,10 @@ function listJoin(arr) {
    DIETARY / ALLERGY / MEDICAL FILTERING
    ============================================================ */
 
-// Map allergy keys -> food tags that conflict.
-const ALLERGY_TAGS = {
-  nuts: ['nuts'],
-  dairy: ['dairy'],
-  gluten: ['gluten'],
-  shellfish: ['shellfish'],
-  eggs: ['egg'],
-  soy: ['soy'],
-}
-
-// Which tags each diet forbids.
-const DIET_FORBIDS = {
-  vegan: ['meat', 'poultry', 'beef', 'pork', 'fish', 'shellfish', 'dairy', 'egg', 'honey'],
-  vegetarian: ['meat', 'poultry', 'beef', 'pork', 'fish', 'shellfish'],
-  pescatarian: ['meat', 'poultry', 'beef', 'pork'],
-  no_beef: ['beef'],
-  halal: ['pork'],
-  kosher: ['pork', 'shellfish'],
-}
-
 // Returns { ok:boolean, conflicts:[strings] } for a food given profile prefs.
-export function checkFood(tags = [], profile = {}) {
-  const conflicts = []
-  const allergies = profile.allergies || []
-  const diets = profile.diets || []
-
-  for (const a of allergies) {
-    const bad = ALLERGY_TAGS[a] || []
-    if (bad.some((t) => tags.includes(t))) conflicts.push(`Contains ${a}`)
-  }
-  for (const d of diets) {
-    const forbid = DIET_FORBIDS[d] || []
-    const hit = forbid.filter((t) => tags.includes(t))
-    if (hit.length) conflicts.push(`Not ${d.replace('_', ' ')}`)
-  }
+export function checkFood(tags = [], profile = {}, foods = []) {
+  const conflicts = findPresetConflicts(tags, profile)
+  conflicts.push(...findCustomExclusionConflicts(tags, foods, profile))
   // dedupe
   const uniq = [...new Set(conflicts)]
   return { ok: uniq.length === 0, conflicts: uniq }
@@ -467,8 +433,9 @@ export function recommend(totals, profile, limit = 4, day = {}) {
 
   const scored = MEAL_CANDIDATES.map((meal) => {
     // build combined nutrient contribution for tag/conflict checks
-    const tags = [...new Set(meal.foods.flatMap((fid) => getFallbackFood(fid)?.tags || []))]
-    const check = checkFood(tags, profile)
+    const mealFoods = meal.foods.map(getFallbackFood).filter(Boolean)
+    const tags = [...new Set(mealFoods.flatMap((food) => food.tags || []))]
+    const check = checkFood(tags, profile, [...mealFoods, meal.name])
 
     let score = 0
     const helps = new Set()
@@ -610,7 +577,7 @@ function prettyDiet(d) {
   return ({
     vegan: 'Vegan', vegetarian: 'Vegetarian', pescatarian: 'Pescatarian',
     halal: 'Halal', kosher: 'Kosher', no_beef: 'No beef', none: 'No restriction',
-    custom: 'Custom',
+    custom: 'Custom', custom_religion: 'Custom religious or cultural rule',
   })[d] || d
 }
 

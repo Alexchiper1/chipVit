@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
 import { Logo, Empty } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
 import { sumNutrients, checkFood, recommend } from '../lib/ai'
-import { parseAndAnalyzeMeal } from '../services/nutritionService'
+import { analyzeBarcode, parseAndAnalyzeMeal } from '../services/nutritionService'
+import { scaleNutrients } from '../utils/nutrientMapper'
 
 const EXAMPLES = ['200g salmon with rice and broccoli', '1 steak, 2 eggs, and orange juice', 'turkey sandwich']
 
@@ -18,6 +19,8 @@ export default function LogFood() {
   const [items, setItems] = useState(null)
   const [added, setAdded] = useState(false)
   const [nextMeal, setNextMeal] = useState(null)
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [lookupError, setLookupError] = useState('')
 
   async function analyze() {
     if (!text.trim()) return
@@ -33,6 +36,24 @@ export default function LogFood() {
     }
   }
 
+  async function lookupBarcode(barcode) {
+    setScannerOpen(false)
+    setLoading(true)
+    setLookupError('')
+    setItems(null)
+    setAdded(false)
+    setNextMeal(null)
+    try {
+      const product = await analyzeBarcode(barcode)
+      setText(product.name)
+      setItems([product])
+    } catch (error) {
+      setLookupError(error.message || 'Could not look up that barcode.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   function addToday() {
     if (!items?.length) return
     const currentDay = store.getDay()
@@ -40,6 +61,13 @@ export default function LogFood() {
     const updatedTotals = sumNutrients([...currentDay.logs, ...items])
     setNextMeal(recommend(updatedTotals, profile, 1, { ...currentDay, logs: [...currentDay.logs, ...items] })[0])
     setAdded(true)
+  }
+
+  function updateItemGrams(itemId, nextGrams) {
+    const grams = Math.max(1, Math.min(10000, Number(nextGrams) || 1))
+    setItems((current) => current.map((item) => item.id === itemId
+      ? { ...item, grams, portion: `${Math.round(grams)} g`, nutrients: scaleNutrients(item.nutrientsPer100g, grams) }
+      : item))
   }
 
   const totals = items ? sumNutrients(items) : null
@@ -56,8 +84,9 @@ export default function LogFood() {
         <label className="field-label" style={{ color: 'var(--green-700)' }}>What did you eat?</label>
         <textarea className="textarea" placeholder="e.g. 200g salmon with rice and broccoli" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
-          <button className="icon-btn" title="Voice (demo)"><Icon name="mic" size={18} /></button>
-          <button className="icon-btn" title="Scan (demo)"><Icon name="scan" size={18} /></button>
+          <button className="btn btn-outline btn-sm barcode-open-btn" type="button" onClick={() => setScannerOpen(true)}>
+            <Icon name="scan" size={18} /> Scan barcode
+          </button>
         </div>
         <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={analyze} disabled={!text.trim() || loading}>
           {loading ? <><span className="spinner" /> Analyzing…</> : <><Icon name="sparkle" size={18} /> Analyze Food</>}
@@ -70,6 +99,10 @@ export default function LogFood() {
           </div>
         )}
       </div>
+
+      {lookupError && (
+        <div className="disclaimer barcode-error"><Icon name="info" size={17} /> {lookupError}</div>
+      )}
 
       {loading && (
         <div className="card center fade-in"><span className="spinner green" style={{ margin: '0 auto 10px' }} /><div className="sub">Breaking your meal into foods and estimating nutrients…</div></div>
@@ -88,7 +121,7 @@ export default function LogFood() {
           <p className="note" style={{ marginBottom: 12 }}>We found {items.length} item{items.length > 1 ? 's' : ''}</p>
 
           <div className="gap-14">
-            {items.map((it) => <FoodCard key={it.id} item={it} profile={profile} />)}
+            {items.map((it) => <FoodCard key={it.id} item={it} profile={profile} onGramsChange={updateItemGrams} />)}
           </div>
 
           {/* Totals */}
@@ -147,13 +180,14 @@ export default function LogFood() {
           </div>
         </div>
       )}
+      {scannerOpen && <BarcodeScanner onDetected={lookupBarcode} onClose={() => setScannerOpen(false)} />}
     </Layout>
   )
 }
 
-function FoodCard({ item, profile }) {
+function FoodCard({ item, profile, onGramsChange }) {
   const [open, setOpen] = useState(false)
-  const check = checkFood(item.tags, profile)
+  const check = checkFood(item.tags, profile, [item.name, item.foodId])
   const macros = [
     ['Protein', item.nutrients.protein, 'g', 'var(--green-600)'],
     ['Carbs', item.nutrients.carbohydrates, 'g', 'var(--orange)'],
@@ -164,7 +198,9 @@ function FoodCard({ item, profile }) {
   return (
     <div className="card">
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div style={{ width: 54, height: 54, borderRadius: 14, background: 'var(--green-50)', display: 'grid', placeItems: 'center', fontSize: 28, flexShrink: 0 }}>{item.emoji}</div>
+        <div className="food-result-image">
+          {item.imageUrl ? <img src={item.imageUrl} alt="" /> : item.emoji}
+        </div>
         <div style={{ flex: 1 }}>
           <div className="between">
             <div>
@@ -196,6 +232,12 @@ function FoodCard({ item, profile }) {
       <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
         {micros.map((m) => <span key={m.key} className="chip">{m.short}</span>)}
       </div>
+      <label className="food-amount-field">
+        <span>Amount eaten</span>
+        <span className="food-amount-input">
+          <input type="number" min="1" max="10000" inputMode="decimal" value={item.grams} onChange={(event) => onGramsChange(item.id, event.target.value)} /> g
+        </span>
+      </label>
       <div className="note" style={{ marginTop: 10 }}>{item.sourceLabel || 'Nutrition data from USDA FoodData Central where available.'}</div>
 
       {!check.ok && (
@@ -213,6 +255,84 @@ function FoodCard({ item, profile }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function BarcodeScanner({ onDetected, onClose }) {
+  const videoRef = useRef(null)
+  const [manualCode, setManualCode] = useState('')
+  const [cameraError, setCameraError] = useState('')
+  const handleDetected = useEffectEvent((barcode) => onDetected(barcode))
+
+  useEffect(() => {
+    let stopped = false
+    let controls = null
+
+    async function startCamera() {
+      if (!window.isSecureContext) {
+        setCameraError('Camera scanning needs HTTPS. Enter the barcode below instead.')
+        return
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Camera scanning is unavailable in this browser. Enter the barcode below instead.')
+        return
+      }
+      try {
+        const { BrowserMultiFormatReader } = await import('@zxing/browser')
+        if (stopped) return
+        const reader = new BrowserMultiFormatReader()
+        controls = await reader.decodeFromConstraints(
+          { video: { facingMode: { ideal: 'environment' } }, audio: false },
+          videoRef.current,
+          (result, _error, scannerControls) => {
+            if (!result || stopped) return
+            scannerControls.stop()
+            navigator.vibrate?.(80)
+            handleDetected(result.getText())
+          },
+        )
+      } catch {
+        setCameraError('Camera access was unavailable. Enter the barcode below instead.')
+      }
+    }
+
+    void startCamera()
+    return () => {
+      stopped = true
+      controls?.stop()
+    }
+  }, [])
+
+  function submitManual(event) {
+    event.preventDefault()
+    if (manualCode.replace(/\D/g, '').length >= 8) onDetected(manualCode)
+  }
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal-card barcode-modal">
+        <div className="between barcode-modal-heading">
+          <div>
+            <div className="h2">Scan product barcode</div>
+            <p className="note">Point the camera at an EAN or UPC barcode.</p>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close barcode scanner"><Icon name="x" size={18} /></button>
+        </div>
+        <div className="barcode-camera">
+          <video ref={videoRef} muted playsInline />
+          <div className="barcode-viewfinder" />
+        </div>
+        {cameraError && <p className="note barcode-camera-note">{cameraError}</p>}
+        <form onSubmit={submitManual} className="barcode-manual-form">
+          <label className="field-label">Enter barcode manually</label>
+          <div className="row">
+            <input className="input" inputMode="numeric" autoComplete="off" placeholder="e.g. 3017624010701" value={manualCode} onChange={(event) => setManualCode(event.target.value.replace(/\D/g, ''))} />
+            <button className="btn btn-primary btn-sm barcode-lookup-btn" disabled={manualCode.length < 8}>Find</button>
+          </div>
+        </form>
+        <p className="note barcode-source-note">Product data is supplied by Open Food Facts and may be incomplete for some barcodes.</p>
+      </div>
     </div>
   )
 }

@@ -13,13 +13,14 @@ const PANEL_SECTIONS = [
   { title: 'Minerals', items: MINERALS },
   { title: 'Fatty acids', items: OTHER_NUTRIENTS },
 ]
+const EMPTY_PROFILE = Object.freeze({})
 
 export default function Dashboard() {
   const nav = useNavigate()
   const store = useStore()
   const state = store.state
   const { day, totals } = useToday()
-  const profile = state.profile || {}
+  const profile = state.profile || EMPTY_PROFILE
   const name = (profile.name || 'there').split(' ')[0]
   const [showReminder, setShowReminder] = useState(false)
 

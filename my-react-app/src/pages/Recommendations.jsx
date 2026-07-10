@@ -6,11 +6,13 @@ import Icon from '../components/Icon'
 import { useStore, useToday } from '../lib/store'
 import { recommend, dayScore, DISCLAIMER } from '../lib/ai'
 
+const EMPTY_PROFILE = Object.freeze({})
+
 export default function Recommendations() {
   const nav = useNavigate()
   const { state } = useStore()
   const { day, totals } = useToday()
-  const profile = state.profile || {}
+  const profile = state.profile || EMPTY_PROFILE
   const [saved, setSaved] = useState([])
 
   const recs = useMemo(() => recommend(totals, profile, 4, day), [totals, profile, day])

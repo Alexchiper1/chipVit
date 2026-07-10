@@ -1,9 +1,12 @@
 import { searchFallbackFoods } from '../data/foodDatabase'
 import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser'
-import { availableNutrients, mapFdcNutrientsToSimpleVit, mergeNutrients, scaleNutrients } from '../utils/nutrientMapper'
+import { availableNutrients, mapFdcNutrientsToSimpleVit, mergeNutrients, normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper'
+import { mapOpenFoodFactsNutrients } from '../utils/openFoodFacts'
 
 const API_BASE = 'https://api.nal.usda.gov/fdc/v1'
 const CACHE_KEY = 'simplevit_fdc_cache_v1'
+const BARCODE_CACHE_KEY = 'simplevit_barcode_cache_v1'
+const OPEN_FOOD_FACTS_API = 'https://world.openfoodfacts.org/api/v2/product'
 
 export async function parseAndAnalyzeMeal(input) {
   const parsed = parseFoodInput(input)
@@ -13,6 +16,58 @@ export async function parseAndAnalyzeMeal(input) {
     if (item) items.push(item)
   }
   return items
+}
+
+export async function analyzeBarcode(rawBarcode) {
+  const barcode = String(rawBarcode || '').replace(/\D/g, '')
+  if (!/^\d{8,14}$/.test(barcode)) throw new Error('Enter a valid 8 to 14 digit barcode.')
+
+  const cached = getNamedCache(BARCODE_CACHE_KEY, barcode)
+  if (cached) return cached
+
+  const fields = [
+    'code', 'product_name', 'generic_name', 'brands', 'serving_size', 'serving_quantity',
+    'product_quantity', 'image_front_small_url', 'nutriments', 'ingredients_text',
+    'allergens_tags', 'categories_tags',
+  ].join(',')
+  const response = await fetch(`${OPEN_FOOD_FACTS_API}/${encodeURIComponent(barcode)}.json?fields=${fields}`)
+  if (!response.ok) throw new Error(`Product lookup failed (${response.status}). Try again or enter the food manually.`)
+  const payload = await response.json()
+  if (payload.status !== 1 || !payload.product) throw new Error('Product not found. You can still enter its name and serving size manually.')
+
+  const product = payload.product
+  const name = product.product_name || product.generic_name || `Product ${barcode}`
+  const brand = product.brands ? String(product.brands).split(',')[0].trim() : ''
+  const grams = positiveNumber(product.serving_quantity) || positiveNumber(product.product_quantity) || 100
+  const tags = inferTags([
+    name,
+    product.generic_name,
+    product.ingredients_text,
+    ...(product.allergens_tags || []),
+    ...(product.categories_tags || []),
+  ].filter(Boolean).join(' '))
+  const nutrientsPer100g = normalizeNutrients(mapOpenFoodFactsNutrients(product.nutriments || {}))
+  const nutrients = scaleNutrients(nutrientsPer100g, grams)
+  const item = {
+    id: `barcode_${barcode}_${Math.random().toString(36).slice(2, 7)}`,
+    foodId: `barcode_${barcode}`,
+    barcode,
+    name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name,
+    brand,
+    imageUrl: product.image_front_small_url || '',
+    ingredients: product.ingredients_text || '',
+    emoji: emojiFor(tags),
+    tags,
+    grams: Math.round(grams),
+    portion: product.serving_size || `${Math.round(grams)} g`,
+    nutrientsPer100g,
+    nutrients,
+    availableNutrients: availableNutrients(nutrients),
+    source: 'Open Food Facts',
+    sourceLabel: 'Packaged-product data from Open Food Facts. Values depend on the product label and may be incomplete.',
+  }
+  setNamedCache(BARCODE_CACHE_KEY, barcode, item)
+  return item
 }
 
 export async function searchFood(query) {
@@ -97,6 +152,7 @@ function buildItemFromFood(food, parsedPart = {}, query = '') {
     tags: food.tags || [],
     grams: Math.round(grams),
     portion: `${Math.round(grams)} g`,
+    nutrientsPer100g: food.nutrientsPer100g,
     nutrients,
     availableNutrients: availableNutrients(nutrients),
     source: food.source || 'local-fallback',
@@ -244,6 +300,31 @@ function setCache(key, value) {
   } catch {
     // Ignore cache write failures.
   }
+}
+
+function getNamedCache(storageKey, key) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(storageKey) || '{}')
+    return cache[key]?.value || null
+  } catch {
+    return null
+  }
+}
+
+function setNamedCache(storageKey, key, value) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(storageKey) || '{}')
+    cache[key] = { value, savedAt: Date.now() }
+    localStorage.setItem(storageKey, JSON.stringify(cache))
+  } catch {
+    // Ignore cache write failures.
+  }
+}
+
+function positiveNumber(value) {
+  if (value === '' || value == null) return null
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : null
 }
 
 function cleanFdcName(name = '') {

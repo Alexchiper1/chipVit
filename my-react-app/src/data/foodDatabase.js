@@ -1,4 +1,4 @@
-import { normalizeNutrients } from '../utils/nutrientMapper'
+import { normalizeNutrients } from '../utils/nutrientMapper.js'
 
 const base = {
   calories: 0, protein: 0, carbohydrates: 0, fat: 0, saturatedFat: 0, monounsaturatedFat: 0,
@@ -26,7 +26,13 @@ export const FALLBACK_FOODS = [
   n('pork_chop', 'Pork chop', ['pork chop'], ['meat', 'pork'], { calories: 231, protein: 25, fat: 14, saturatedFat: 4.8, vitaminB1: 0.8, vitaminB6: 0.5, selenium: 36 }, 150),
   n('bacon', 'Bacon', ['bacon'], ['meat', 'pork', 'processed'], { calories: 541, protein: 37, fat: 42, saturatedFat: 14, sodium: 1717, cholesterol: 110, selenium: 65 }, 40),
   n('ham', 'Ham', ['ham'], ['meat', 'pork', 'processed'], { calories: 145, protein: 21, fat: 6, saturatedFat: 2, sodium: 1200, selenium: 30 }, 80),
-  n('chicken_breast', 'Chicken breast', ['chicken', 'chicken breast'], ['meat', 'poultry'], { calories: 165, protein: 31, fat: 3.6, saturatedFat: 1, vitaminB3: 13.7, vitaminB6: 0.6, phosphorus: 228, selenium: 27, potassium: 256 }, 150),
+  n('chicken_breast', 'Chicken breast, cooked, skinless', ['chicken', 'chicken breast', 'skinless chicken breast', 'cooked chicken breast', 'grilled chicken'], ['meat', 'poultry'], {
+    calories: 165, protein: 31, carbohydrates: 0, fat: 3.5, saturatedFat: 1,
+    monounsaturatedFat: 1, polyunsaturatedFat: 1, sodium: 45, cholesterol: 85,
+    vitaminB1: 0.06, vitaminB2: 0.1, vitaminB3: 13, vitaminB5: 0.8, vitaminB6: 0.6,
+    vitaminB12: 0.3, vitaminD: 0.1, choline: 72, phosphorus: 228, selenium: 24,
+    potassium: 257, magnesium: 28, zinc: 0.9, iron: 0.6,
+  }, 100),
   n('chicken_thigh', 'Chicken thigh', ['chicken thigh'], ['meat', 'poultry'], { calories: 209, protein: 26, fat: 11, saturatedFat: 3, vitaminB3: 7, vitaminB6: 0.4, selenium: 24, phosphorus: 200 }, 150),
   n('chicken_wings', 'Chicken wings', ['chicken wings', 'wings'], ['meat', 'poultry'], { calories: 290, protein: 27, fat: 20, saturatedFat: 5.6, vitaminB3: 7, selenium: 22 }, 150),
   n('turkey_breast', 'Turkey breast', ['turkey breast', 'turkey'], ['meat', 'poultry'], { calories: 135, protein: 30, fat: 1.5, vitaminB3: 10, vitaminB6: 0.7, phosphorus: 230, selenium: 31 }, 150),
@@ -114,6 +120,12 @@ simpleFoods.forEach(([id, name, tags, nutrients, defaultGrams]) => {
 
 // Alias-only entries reuse close matches so common inputs still resolve.
 const aliasPairs = {
+  tomahawk_steak: 'beef_steak', ribeye_steak: 'beef_steak', sirloin_steak: 'beef_steak', fillet_steak: 'beef_steak',
+  t_bone_steak: 'beef_steak', rump_steak: 'beef_steak', beef_burger: 'minced_beef', meatballs: 'minced_beef',
+  grilled_chicken: 'chicken_breast', roast_chicken: 'chicken_breast', chicken_salad: 'chicken_breast',
+  vegetable_soup: 'broccoli', tomato_soup: 'peppers', chicken_soup: 'chicken_breast', lentil_soup: 'lentils',
+  minestrone_soup: 'kidney_beans', caesar_salad: 'spinach', greek_salad: 'spinach', garden_salad: 'spinach',
+  mixed_salad: 'spinach', potato_salad: 'potatoes', fruit_salad: 'apple', sweet_potato: 'sweet_potatoes',
   lettuce: 'spinach', rocket: 'spinach', cabbage: 'kale', red_cabbage: 'kale', cauliflower: 'broccoli',
   peas: 'kidney_beans', green_beans: 'broccoli', asparagus: 'broccoli', courgette: 'broccoli',
   aubergine: 'broccoli', mushrooms: 'broccoli', onion: 'carrots', garlic: 'onion', chilli: 'peppers',

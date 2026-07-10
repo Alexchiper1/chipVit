@@ -1,4 +1,4 @@
-import { NUTRIENTS } from '../data/nutrients'
+import { NUTRIENTS } from '../data/nutrients.js'
 
 const FDC_MAP = [
   ['calories', ['energy', 'energy (atwater general factors)', 'energy (atwater specific factors'], 'kcal'],

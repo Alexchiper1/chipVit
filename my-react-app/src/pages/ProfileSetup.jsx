@@ -16,7 +16,7 @@ export default function ProfileSetup() {
   const [p, setP] = useState(() => ({
     name: store.state.profile?.name || store.state.user?.name || '',
     age: '', gender: '', height: 170, weight: 65,
-    diets: [], allergies: [], conditions: [], custom_condition: '',
+    diets: [], allergies: [], custom_diet: '', custom_allergies: '', custom_religion: '', conditions: [], custom_condition: '',
     ...store.state.profile,
   }))
 
@@ -139,6 +139,13 @@ function StepPrefs({ p, set }) {
           <Option key={d.key} selected={p.diets.includes(d.key)} onClick={() => set({ diets: toggle(p.diets, d.key) })} icon={d.emoji} title={d.label} multi />
         ))}
       </div>
+      {p.diets.includes('custom') && (
+        <div className="card fade-in custom-exclusion-card">
+          <label className="field-label"><Icon name="gear" size={16} /> Foods you do not eat</label>
+          <input className="input" placeholder="For example: chicken, pork, lettuce" value={p.custom_diet || ''} onChange={(e) => set({ custom_diet: e.target.value })} />
+          <p className="note">Separate multiple foods with commas. Matching meals will not be recommended.</p>
+        </div>
+      )}
 
       <p className="section-title" style={{ margin: '20px 0 10px' }}>Allergies & Intolerances</p>
       <div className="grid-3 setup-allergy-grid">
@@ -146,6 +153,13 @@ function StepPrefs({ p, set }) {
           <Option key={a.key} selected={p.allergies.includes(a.key)} onClick={() => set({ allergies: toggle(p.allergies, a.key) })} icon={a.emoji} title={a.label} multi />
         ))}
       </div>
+      {p.allergies.includes('custom') && (
+        <div className="card fade-in custom-exclusion-card">
+          <label className="field-label"><Icon name="medical" size={16} /> Other allergies or intolerances</label>
+          <input className="input" placeholder="For example: lettuce, sesame, strawberries" value={p.custom_allergies || ''} onChange={(e) => set({ custom_allergies: e.target.value })} />
+          <p className="note">SimpleVit will exclude recommendations containing these ingredients.</p>
+        </div>
+      )}
       <div className="disclaimer" style={{ marginTop: 16 }}>
         <Icon name="shield" size={18} style={{ flexShrink: 0, color: 'var(--green-600)' }} />
         Your preferences help us tailor meal ideas and make sure they align with your needs.
@@ -159,7 +173,7 @@ function StepMedical({ p, set }) {
     <div className="fade-in">
       <h1 className="h1 center">Medical Conditions</h1>
       <p className="sub center" style={{ margin: '8px 0 18px' }}>Optional. This helps us give safer, smarter recommendations.</p>
-      <div className="grid-2 gap-10" style={{ display: 'grid' }}>
+      <div className="grid-2 gap-10 setup-medical-grid" style={{ display: 'grid' }}>
         {CONDITIONS.map((c) => (
           <Option key={c.key} selected={p.conditions.includes(c.key)} onClick={() => set({ conditions: toggle(p.conditions, c.key) })} icon={c.emoji} title={c.label} multi />
         ))}
@@ -176,9 +190,13 @@ function StepMedical({ p, set }) {
 }
 
 function StepFinish({ p }) {
+  const dietLabels = p.diets.map((d) => DIETS.find((x) => x.key === d)?.label).filter(Boolean)
+  if (p.diets.includes('custom') && p.custom_diet?.trim()) dietLabels.push(`Avoid: ${p.custom_diet.trim()}`)
+  const allergyLabels = p.allergies.map((a) => ALLERGIES.find((x) => x.key === a)?.label).filter(Boolean)
+  if (p.allergies.includes('custom') && p.custom_allergies?.trim()) allergyLabels.push(`Avoid: ${p.custom_allergies.trim()}`)
   const summary = [
-    ['Diet', p.diets.length ? p.diets.map((d) => DIETS.find((x) => x.key === d)?.label).join(', ') : 'No restriction'],
-    ['Allergies', p.allergies.length ? p.allergies.map((a) => ALLERGIES.find((x) => x.key === a)?.label).join(', ') : 'None'],
+    ['Diet', dietLabels.length ? dietLabels.join(', ') : 'No restriction'],
+    ['Allergies', allergyLabels.length ? allergyLabels.join(', ') : 'None'],
     ['Conditions', p.conditions.length ? p.conditions.map((c) => CONDITIONS.find((x) => x.key === c)?.label).join(', ') : (p.custom_condition || 'None')],
   ]
   return (

@@ -547,6 +547,133 @@ a {
   margin-top: 18px;
 }
 
+.custom-exclusion-card {
+  margin-top: 14px;
+}
+
+.custom-exclusion-card .note {
+  margin-top: 8px;
+}
+
+/* ---------- Barcode scanner ---------- */
+.barcode-open-btn {
+  width: auto;
+}
+
+.barcode-error {
+  margin: -6px 0 16px;
+  background: var(--orange-soft);
+  border-color: transparent;
+  color: #93451f;
+}
+
+.barcode-modal {
+  width: min(100%, 460px);
+}
+
+.barcode-modal-heading {
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.barcode-camera {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  background: #0d1610;
+}
+
+.barcode-camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.barcode-viewfinder {
+  position: absolute;
+  inset: 24% 10%;
+  border: 2px solid #fff;
+  border-radius: 14px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+}
+
+.barcode-viewfinder::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 2px;
+  background: var(--green-400);
+  box-shadow: 0 0 10px var(--green-400);
+}
+
+.barcode-camera-note,
+.barcode-source-note {
+  margin-top: 10px;
+}
+
+.barcode-manual-form {
+  margin-top: 16px;
+}
+
+.barcode-lookup-btn {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.food-result-image {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--green-50);
+  font-size: 28px;
+}
+
+.food-result-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.food-amount-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.food-amount-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+
+.food-amount-input input {
+  width: 76px;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: right;
+}
+
 /* ---------- Landing page ---------- */
 .landing-page {
   width: min(100%, 920px);
@@ -1205,13 +1332,15 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .setup-diet-grid .opt {
+  .setup-diet-grid .opt,
+  .setup-medical-grid .opt {
     gap: 8px;
     padding: 12px 38px 12px 12px;
     font-size: 13.5px;
   }
 
-  .setup-diet-grid .opt-icon {
+  .setup-diet-grid .opt-icon,
+  .setup-medical-grid .opt-icon {
     font-size: 20px !important;
   }
 

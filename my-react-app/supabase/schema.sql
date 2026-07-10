@@ -11,11 +11,16 @@ create table if not exists public.profiles (
   diets jsonb not null default '[]'::jsonb,
   allergies jsonb not null default '[]'::jsonb,
   custom_diet text,
+  custom_allergies text,
+  custom_religion text,
   conditions jsonb not null default '[]'::jsonb,
   custom_condition text,
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
 );
+
+alter table public.profiles add column if not exists custom_allergies text;
+alter table public.profiles add column if not exists custom_religion text;
 
 create table if not exists public.daily_states (
   id uuid primary key default gen_random_uuid(),
