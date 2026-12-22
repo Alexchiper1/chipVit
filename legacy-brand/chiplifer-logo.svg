@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="180" viewBox="0 0 680 180"><rect width="680" height="180" rx="28" fill="#f8f7fc"/><g fill="none" transform="translate(32 30) scale(1.875)">
+  <title>ChipLifer — a step forward</title>
+  <rect width="64" height="64" rx="18" fill="#27234D"/>
+  <path d="M44.73 44.73A18 18 0 1 1 32 14" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <path d="M34 32L49 17M38 17H49V28" stroke="#A5F3CE" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+</g><text x="180" y="110" font-family="Segoe UI,Arial,sans-serif" font-size="70" font-weight="700" letter-spacing="-3" fill="#24213a">Chip<tspan fill="#694bd2">Lifer</tspan></text></svg>
