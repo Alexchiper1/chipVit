@@ -1,18 +1,8 @@
 import { normalizeNutrients } from '../utils/nutrientMapper.js'
 
-const base = {
-  calories: 0, protein: 0, carbohydrates: 0, fat: 0, saturatedFat: 0, monounsaturatedFat: 0,
-  polyunsaturatedFat: 0, transFat: 0, fibre: 0, sugar: 0, sodium: 0, cholesterol: 0,
-  vitaminA: 0, vitaminB1: 0, vitaminB2: 0, vitaminB3: 0, vitaminB5: 0, vitaminB6: 0,
-  vitaminB7: 0, vitaminB9: 0, vitaminB12: 0, vitaminC: 0, vitaminD: 0, vitaminE: 0,
-  vitaminK: 0, choline: 0, iron: 0, calcium: 0, magnesium: 0, zinc: 0, potassium: 0,
-  phosphorus: 0, copper: 0, manganese: 0, selenium: 0, iodine: 0, omega3: 0, omega6: 0,
-  EPA: 0, DHA: 0, ALA: 0,
-}
-
 const n = (id, name, aliases, tags, per100, defaultGrams = 100) => ({
   id, name, aliases: aliases.map((a) => a.toLowerCase()), tags, defaultGrams,
-  nutrientsPer100g: normalizeNutrients({ ...base, ...per100 }),
+  nutrientsPer100g: normalizeNutrients(per100),
   source: 'local-fallback',
 })
 

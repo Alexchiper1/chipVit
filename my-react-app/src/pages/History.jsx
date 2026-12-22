@@ -1,3 +1,4 @@
+import { localDateKey } from '../utils/dates.js'
 import { useMemo, useState } from 'react'
 import Layout from '../components/Layout'
 import { SectionHead, Empty } from '../components/ui'
@@ -7,7 +8,7 @@ import { sumNutrients, dayScore, analyzeDay } from '../lib/ai'
 import { NUTRIENT_MAP } from '../data/nutrients'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const key = (d) => d.toISOString().slice(0, 10)
+const key = localDateKey
 const EMPTY_PROFILE = Object.freeze({})
 
 export default function History() {
@@ -87,7 +88,7 @@ export default function History() {
       </div>
 
       {/* Recent food logs */}
-      <SectionHead title="Recent food logs" action="See all" onAction={() => {}} />
+      <SectionHead title="Recent food logs"  />
       {recent.length === 0 ? (
         <Empty emoji="📖" title="No history yet" text="Log meals and your days will appear here." />
       ) : (
@@ -132,8 +133,8 @@ export default function History() {
           <div className="card soft" style={{ marginTop: 14 }}>
             <div className="row">
               <div className="icon-circle sm"><Icon name="sparkle" size={16} /></div>
-              <p style={{ fontSize: 13.5, color: '#3f5147', lineHeight: 1.5, flex: 1 }}>
-                <strong>AI insight:</strong> {week.insight}
+              <p style={{ fontSize: 13.5, color: 'var(--text)', lineHeight: 1.5, flex: 1 }}>
+                <strong>Recorded insight:</strong> {week.insight}
               </p>
             </div>
           </div>
@@ -199,15 +200,9 @@ function computeWeek(days, profile) {
   list.forEach((e) => e.analysis.low.forEach((r) => { lowCounts[r.key] = (lowCounts[r.key] || 0) + 1 }))
   const trends = Object.entries(lowCounts).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([k]) => ({ key: k, low: true }))
-  // pad with a couple of "good" nutrients if fewer than 3 lows
-  if (trends.length < 3) {
-    const goodPool = ['protein', 'calcium', 'vitaminC'].filter((k) => !trends.find((t) => t.key === k))
-    while (trends.length < 3 && goodPool.length) trends.push({ key: goodPool.shift(), low: false })
-  }
-
   const lowNames = trends.filter((t) => t.low).map((t) => NUTRIENT_MAP[t.key].label)
   const insight = lowNames.length
-    ? `This week you were often low on ${listJoin(lowNames)}. Try adding more vegetables, legumes, fruit, and fortified foods next week.`
+    ? `This week your recorded intake was often below app targets for ${listJoin(lowNames)}. Try adding more vegetables, legumes, fruit, and fortified foods next week.`
     : `You're doing great! Keep your meals varied and colourful to stay on track.`
 
   const start = new Date(list[0].date), end = new Date(list[list.length - 1].date)

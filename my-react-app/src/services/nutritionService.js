@@ -1,13 +1,15 @@
+import { NUTRIENTS } from '../data/nutrients.js'
+import { requireSupabase } from '../lib/supabase.js'
 import { searchFallbackFoods } from '../data/foodDatabase.js'
 import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser.js'
-import { availableNutrients, mapFdcNutrientsToSimpleVit, mergeNutrients, normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper.js'
+import { availableNutrients, mapFdcNutrientsToSimpleVit, normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper.js'
 import { mapOpenFoodFactsNutrients } from '../utils/openFoodFacts.js'
 import { defaultPortionMeasure, describePortion } from '../utils/portionUnits.js'
 
-const API_BASE = 'https://api.nal.usda.gov/fdc/v1'
-const CACHE_KEY = 'simplevit_fdc_cache_v1'
-const BARCODE_CACHE_KEY = 'simplevit_barcode_cache_v1'
-const CUSTOM_BARCODE_KEY = 'simplevit_custom_barcode_products_v1'
+const USDA_ENABLED = Boolean(import.meta.env?.VITE_SUPABASE_URL && import.meta.env?.VITE_SUPABASE_ANON_KEY)
+const CACHE_KEY = 'chipvit_browser_fdc_cache_v2'
+const BARCODE_CACHE_KEY = 'chipvit_browser_barcode_cache_v2'
+const CUSTOM_BARCODE_KEY = 'chipvit_browser_custom_barcode_products_v1'
 const OPEN_FOOD_FACTS_API = 'https://world.openfoodfacts.org/api/v2/product'
 
 export async function parseAndAnalyzeMeal(input) {
@@ -87,36 +89,14 @@ export function createManualBarcodeProduct(rawBarcode, form = {}) {
   const name = String(form.name || '').trim()
   if (!name) throw new Error('Add the product name.')
 
-  const servingGrams = positiveNumber(form.servingGrams) || 100
-  const perServing = normalizeNutrients({
-    calories: positiveNumber(form.calories),
-    protein: positiveNumber(form.protein),
-    carbohydrates: positiveNumber(form.carbohydrates),
-    fat: positiveNumber(form.fat),
-    saturatedFat: positiveNumber(form.saturatedFat),
-    fibre: positiveNumber(form.fibre),
-    sugar: positiveNumber(form.sugar),
-    sodium: positiveNumber(form.sodium),
-    vitaminA: positiveNumber(form.vitaminA),
-    vitaminB1: positiveNumber(form.vitaminB1),
-    vitaminB2: positiveNumber(form.vitaminB2),
-    vitaminB3: positiveNumber(form.vitaminB3),
-    vitaminB5: positiveNumber(form.vitaminB5),
-    vitaminB6: positiveNumber(form.vitaminB6),
-    vitaminB9: positiveNumber(form.vitaminB9),
-    vitaminB12: positiveNumber(form.vitaminB12),
-    vitaminC: positiveNumber(form.vitaminC),
-    vitaminD: positiveNumber(form.vitaminD),
-    vitaminE: positiveNumber(form.vitaminE),
-    vitaminK: positiveNumber(form.vitaminK),
-    iron: positiveNumber(form.iron),
-    calcium: positiveNumber(form.calcium),
-    magnesium: positiveNumber(form.magnesium),
-    zinc: positiveNumber(form.zinc),
-    potassium: positiveNumber(form.potassium),
-    phosphorus: positiveNumber(form.phosphorus),
-    selenium: positiveNumber(form.selenium),
-  })
+  const servingGrams = form.servingGrams == null || form.servingGrams === '' ? 100 : Number(form.servingGrams)
+  if (!Number.isFinite(servingGrams) || servingGrams <= 0) throw new Error('Serving grams must be greater than zero.')
+  const perServing = normalizeNutrients(Object.fromEntries(NUTRIENTS.map(({ key }) => {
+    const raw = form[key]
+    const value = positiveNumber(raw)
+    if (raw != null && raw !== '' && value == null) throw new Error('Nutrient values must be non-negative numbers.')
+    return [key, value]
+  })))
   const nutrientsPer100g = normalizeNutrients(
     Object.fromEntries(Object.entries(perServing).map(([key, value]) => [
       key,
@@ -136,7 +116,7 @@ export function createManualBarcodeProduct(rawBarcode, form = {}) {
     grams: Math.round(servingGrams),
     measureAmount: 1,
     measureUnit: 'serving',
-    servingGrams: Math.round(servingGrams),
+    servingGrams,
     portion: `${Math.round(servingGrams)} g serving`,
     nutrientsPer100g,
     nutrients: scaleNutrients(nutrientsPer100g, servingGrams),
@@ -150,18 +130,14 @@ export function createManualBarcodeProduct(rawBarcode, form = {}) {
 }
 
 export async function searchFood(query) {
-  const key = import.meta.env.VITE_FDC_API_KEY
-  if (!key) return fallbackSearch(query)
+  if (!USDA_ENABLED) return fallbackSearch(query)
 
   const cacheKey = `search:${query.toLowerCase()}`
   const cached = getCache(cacheKey)
   if (Array.isArray(cached) && cached.length) return cached
 
   try {
-    const url = `${API_BASE}/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(query)}&pageSize=25`
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`USDA search failed: ${res.status}`)
-    const data = await res.json()
+    const data = await requestUsda({ query })
     const foods = (data.foods || [])
       .map((food) => ({
         fdcId: food.fdcId,
@@ -178,17 +154,13 @@ export async function searchFood(query) {
 }
 
 export async function getFoodDetails(fdcId) {
-  const key = import.meta.env.VITE_FDC_API_KEY
-  if (!key || !fdcId) return null
+  if (!USDA_ENABLED || !fdcId) throw new Error('USDA gateway is unavailable.')
 
   const cacheKey = `details:${fdcId}`
   const cached = getCache(cacheKey)
   if (cached && cached.nutrientsPer100g) return cached
 
-  const url = `${API_BASE}/food/${fdcId}?api_key=${encodeURIComponent(key)}`
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`USDA details failed: ${res.status}`)
-  const data = await res.json()
+  const data = await requestUsda({ fdcId })
   const details = {
     fdcId,
     name: cleanFdcName(data.description),
@@ -200,12 +172,24 @@ export async function getFoodDetails(fdcId) {
   return details
 }
 
+async function requestUsda(params) {
+  const { data } = await requireSupabase().auth.getSession()
+  if (!data.session?.access_token) throw new Error('Sign in to search USDA.')
+  const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/nutrition?${new URLSearchParams(params)}`
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok) throw new Error('USDA lookup unavailable.')
+  return response.json()
+}
+
 export async function getBestFoodMatch(query, parsedPart = {}) {
   const matches = await searchFood(query)
   const best = selectBestMatch(matches, query)
   const fallback = pickFallbackMatch(query, best?.name)
   if (!best && !fallback) return null
-  if (fallback && isSimpleWholeFoodQuery(query) && isExactFallbackMatch(fallback, query)) {
+  if (!best?.fdcId && fallback && isSimpleWholeFoodQuery(query) && isExactFallbackMatch(fallback, query)) {
     return buildItemFromFood(fallback, parsedPart, query, buildAlternatives(query, matches, fallback))
   }
   if (!best) return buildItemFromFood(fallback, parsedPart, query, buildAlternatives(query, matches, fallback))
@@ -282,11 +266,11 @@ function mergeFoodWithFallback(food, fallback) {
   if (!fallback || food.source !== 'USDA FoodData Central') return food
   return {
     ...food,
-    id: fallback.id || food.id,
+    id: food.id,
     tags: food.tags?.length ? [...new Set([...food.tags, ...(fallback.tags || [])])] : (fallback.tags || food.tags || []),
     defaultGrams: food.defaultGrams || fallback.defaultGrams,
-    nutrientsPer100g: mergeNutrients(food.nutrientsPer100g, fallback.nutrientsPer100g),
-    source: 'USDA + fallback',
+    nutrientsPer100g: food.nutrientsPer100g,
+    source: 'USDA FoodData Central',
   }
 }
 

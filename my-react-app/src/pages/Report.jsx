@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
 import Icon from '../components/Icon'
 import { Logo } from '../components/ui'
 import { useStore } from '../lib/store'
-import { analyzeDay, analyzeWeeklyTrends, buildSummary, dayScore, sumNutrients } from '../lib/ai'
+import { analyzeDay, analyzeWeeklyTrends, averageRecordedNutrients, dayScore } from '../lib/ai'
 import { NUTRIENT_MAP } from '../data/nutrients'
 
 const REPORT_GROUPS = [
@@ -14,8 +14,6 @@ const REPORT_GROUPS = [
 ]
 
 const EMPTY_PROFILE = Object.freeze({})
-const REPORT_UNLOCK_KEY = 'simplevit_dietician_report_unlocked_v1'
-const reportUrl = import.meta.env.VITE_DIETICIAN_REPORT_URL
 
 function dateLabel(value) {
   return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -27,6 +25,7 @@ function formatNumber(value) {
 }
 
 function formatNutrient(key, value) {
+  if (value == null) return 'Data unavailable'
   const nutrient = NUTRIENT_MAP[key]
   if (!nutrient) return formatNumber(value)
   return `${formatNumber(value)} ${nutrient.unit}`
@@ -46,69 +45,30 @@ function recentEntries(days = {}) {
 
 export default function Report() {
   const nav = useNavigate()
-  const [params] = useSearchParams()
   const { state } = useStore()
   const profile = state.profile || EMPTY_PROFILE
-  const paid = params.get('paid') === '1'
-  const unlocked = paid || localStorage.getItem(REPORT_UNLOCK_KEY) === '1'
   const entries = useMemo(() => recentEntries(state.days), [state.days])
-  const allLogs = useMemo(() => entries.flatMap(([, day]) => day.logs || []), [entries])
-  const totals = useMemo(() => sumNutrients(allLogs), [allLogs])
+  const totals = useMemo(() => averageRecordedNutrients(entries.map(([, day]) => day)), [entries])
   const analysis = useMemo(() => analyzeDay(totals, profile), [totals, profile])
   const weekly = useMemo(() => analyzeWeeklyTrends(state.days, profile), [state.days, profile])
   const score = useMemo(() => dayScore(totals, profile), [totals, profile])
   const reportDate = dateLabel(new Date().toISOString())
 
-  useEffect(() => {
-    if (paid) localStorage.setItem(REPORT_UNLOCK_KEY, '1')
-  }, [paid])
+
 
   const topLow = weekly.low.length ? weekly.low.slice(0, 6) : analysis.low.slice(0, 6)
-  const summary = buildSummary(totals, profile)
+  const summary = 'Daily averages from recorded days with complete data for each nutrient. Days with missing values are excluded per nutrient, not treated as zero. This report cannot diagnose a deficiency.'
 
-  if (!unlocked) {
-    return (
-      <Layout nav={false}>
-        <div className="report-page">
-          <TopBar onBack={() => nav('/support')} center={<Logo size={24} />} />
-          <div className="report-paywall card">
-            <div className="icon-circle" style={{ margin: '0 auto 14px' }}><Icon name="lock" size={24} /></div>
-            <h1 className="h1">Pay to unlock your PDF report</h1>
-            <p className="sub" style={{ marginTop: 8 }}>
-              The SimpleVit app stays free. The polished dietician-ready report is a paid add-on.
-            </p>
-            <div className="report-price">EUR 14.99</div>
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                if (reportUrl) window.location.href = reportUrl
-                else nav('/support')
-              }}
-            >
-              Pay EUR 14.99 <Icon name="next" size={18} />
-            </button>
-            <p className="note" style={{ marginTop: 12 }}>
-              After payment, Stripe should return here and unlock the download.
-            </p>
-          </div>
-        </div>
-      </Layout>
-    )
-  }
+
 
   return (
     <Layout nav={false}>
       <div className="report-page">
         <div className="report-actions">
-          <TopBar onBack={() => nav('/support')} center={<Logo size={24} />} />
-          {paid && (
-            <div className="report-paid-banner">
-              <Icon name="check" size={20} />
-              <span>Payment complete. Your report is unlocked below.</span>
-            </div>
-          )}
+          <TopBar onBack={() => nav('/profile')} center={<Logo size={24} />} />
+
           <div className="grid-2" style={{ marginTop: 14 }}>
-            <button className="btn btn-outline" onClick={() => nav('/support')}>Back</button>
+            <button className="btn btn-outline" onClick={() => nav('/profile')}>Back</button>
             <button className="btn btn-primary" onClick={() => window.print()}>
               Download PDF <Icon name="next" size={18} />
             </button>
@@ -122,15 +82,15 @@ export default function Report() {
           <header className="report-header">
             <div>
               <Logo size={28} />
-              <h1>Dietician-ready nutrition report</h1>
+              <h1>Nutrition report</h1>
               <p>Generated {reportDate}</p>
             </div>
-            <div className="report-badge">Paid report</div>
+            <div className="report-badge">Free report</div>
           </header>
 
           <section className="report-section report-summary">
             <div>
-              <h2>{profile.name || state.user?.name || 'SimpleVit user'}</h2>
+              <h2>{profile.name || state.user?.name || 'ChipVit user'}</h2>
               <p>{summary}</p>
             </div>
             <div className="report-score">
@@ -164,7 +124,7 @@ export default function Report() {
                   <div key={row.key} className="report-gap">
                     <span>{row.label}</span>
                     <strong>{Math.round(row.rawPct)}%</strong>
-                    <small>{row.trend ? 'weekly average' : 'current logged total'}</small>
+                    <small>{row.trend ? 'weekly recorded average' : 'recorded daily average'}</small>
                   </div>
                 ))}
               </div>
@@ -186,7 +146,7 @@ export default function Report() {
                     <div className="report-nutrient-row" key={key}>
                       <span>{nutrient.label}</span>
                       <strong>{formatNutrient(key, totals[key])}</strong>
-                      <small>{key === 'calories' ? 'Total logged' : pct}</small>
+                      <small>{totals.__coverage[key]} / {entries.length} days · {totals.__complete[key] ? (key === 'calories' ? 'Daily average' : pct) : 'Incomplete coverage'}</small>
                     </div>
                   )
                 })}
@@ -213,7 +173,7 @@ export default function Report() {
           </section>
 
           <footer className="report-footer">
-            SimpleVit provides general nutrition guidance only and is not medical advice. Share this report with a qualified dietician or clinician for professional interpretation.
+            ChipVit provides general nutrition guidance only and is not medical advice. Share this report with a qualified dietician or clinician for professional interpretation.
           </footer>
         </article>
       </div>

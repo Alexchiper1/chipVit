@@ -3,10 +3,9 @@ import Icon from './Icon'
 /* Brand wordmark */
 export function Logo({ size = 26 }) {
   return (
-    <span className="logo" style={{ fontSize: size }}>
-      <span className="s1">Simple</span>
-      <span className="s2">Vit</span>
-      <span className="leaf">🌱</span>
+    <span className="logo" style={{ fontSize: size }} aria-label="ChipVit">
+      <img className="brand-mark" src="/favicon.svg" alt="" width="64" height="64" />
+      <span className="brand-name" aria-hidden="true"><span className="s1">Chip</span><span className="s2">Vit</span></span>
     </span>
   )
 }
@@ -32,7 +31,7 @@ export function ScoreRing({ score = 0, size = 84, label }) {
     <div style={{ textAlign: 'center' }}>
       <div style={{ position: 'relative', width: size, height: size, margin: '0 auto' }}>
         <svg width={size} height={size}>
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#eaf1ea" strokeWidth="7" />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--green-100)" strokeWidth="7" />
           <circle
             cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#scoreGrad)"
             strokeWidth="7" strokeLinecap="round" strokeDasharray={`${dash} ${c}`}
@@ -40,8 +39,8 @@ export function ScoreRing({ score = 0, size = 84, label }) {
           />
           <defs>
             <linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#5cbf6f" />
-              <stop offset="100%" stopColor="#15803d" />
+              <stop offset="0%" stopColor="#a88dee" />
+              <stop offset="100%" stopColor="#694bd2" />
             </linearGradient>
           </defs>
         </svg>
@@ -111,8 +110,8 @@ export function SectionHead({ title, action, onAction }) {
 export function LeafDeco() {
   const leaf = (
     <svg viewBox="0 0 120 120" fill="none">
-      <path d="M110 120C110 60 65 20 10 20c0 60 45 100 100 100Z" fill="#dff0e2" />
-      <path d="M40 90c18-18 35-30 55-38" stroke="#bfe0c6" strokeWidth="3" strokeLinecap="round" />
+      <path d="M110 120C110 60 65 20 10 20c0 60 45 100 100 100Z" fill="var(--green-100)" />
+      <path d="M40 90c18-18 35-30 55-38" stroke="var(--green-300)" strokeWidth="3" strokeLinecap="round" />
     </svg>
   )
   return (

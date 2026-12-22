@@ -1,3 +1,5 @@
+import { localDateKey } from '../utils/dates.js'
+import { authErrorMessage, CONNECTION_ERROR } from '../utils/authErrors.js'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { sumNutrients } from './ai'
 import { searchFallbackFoods } from '../data/foodDatabase'
@@ -5,11 +7,11 @@ import { parseFoodInput, inferDefaultGrams } from '../utils/foodParser'
 import { availableNutrients, scaleNutrients } from '../utils/nutrientMapper'
 import { isSupabaseConfigured, requireSupabase } from './supabase'
 
-const KEY = 'simplevit_state_v1'
-const SETTINGS_KEY = 'simplevit_settings_v1'
-const IMPORT_KEY = 'simplevit_import_decisions_v1'
+const KEY = 'chipvit_browser_state_v1'
+const SETTINGS_KEY = 'chipvit_browser_settings_v1'
+const IMPORT_KEY = 'chipvit_browser_import_decisions_v1'
 
-const todayKey = () => new Date().toISOString().slice(0, 10)
+const todayKey = localDateKey
 
 function loadState() {
   try {
@@ -71,6 +73,7 @@ function buildInitialState() {
 }
 
 function persistLocalState(state) {
+  if (!state.user || state.mode === 'cloud') return
   const payload = {
     user: state.user,
     profile: state.profile,
@@ -84,7 +87,7 @@ function persistLocalState(state) {
     if (state.mode === 'cloud' && state.cloudEnabled) return
     localStorage.setItem(KEY, JSON.stringify(payload))
   } catch {
-    // ignore storage write failures
+    window.alert('Browser storage unavailable or full. Changes may be lost. Export your diary from Settings before closing.')
   }
 }
 
@@ -166,6 +169,14 @@ export function StoreProvider({ children }) {
   const stateRef = useRef(state)
 
   useEffect(() => {
+    function refresh(event) {
+      if (!event.key || (event.key === KEY && !event.newValue)) window.location.replace('/')
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+
+  useEffect(() => {
     stateRef.current = state
   }, [state])
 
@@ -182,6 +193,11 @@ export function StoreProvider({ children }) {
     if (!isSupabaseConfigured) return
     const supabase = requireSupabase()
     let cancelled = false
+    const failSession = (error) => {
+      if (!cancelled) setState(s => ({ ...s, hydrated: true, authError: authErrorMessage(error) }))
+    }
+    // A failed/slow refresh must not leave protected routes loading forever.
+    const timeout = setTimeout(() => failSession(new Error(CONNECTION_ERROR)), 15000)
 
     const applySession = async (session) => {
       const user = session?.user || null
@@ -196,7 +212,9 @@ export function StoreProvider({ children }) {
           mode: s.mode === 'local-demo' ? 'local-demo' : 'local-anon',
           pendingImport: false,
           cloudEnabled: true,
+          authError: null,
         }))
+        clearTimeout(timeout)
         return
       }
 
@@ -206,6 +224,7 @@ export function StoreProvider({ children }) {
       ])
 
       if (cancelled) return
+      if (profileRes.error || daysRes.error) throw profileRes.error || daysRes.error
 
       const profile = profileRes.data || null
       const days = daysFromRows(daysRes.data || [])
@@ -219,17 +238,23 @@ export function StoreProvider({ children }) {
         mode: 'cloud',
         pendingImport: false,
         cloudEnabled: true,
+        authError: null,
       }))
+      clearTimeout(timeout)
     }
 
-    void supabase.auth.getSession().then(({ data }) => applySession(data.session))
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (error) throw error
+      return applySession(data.session)
+    }).catch(failSession)
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      void applySession(session)
+      void applySession(session).catch(failSession)
     })
 
     return () => {
       cancelled = true
+      clearTimeout(timeout)
       authListener.subscription.unsubscribe()
     }
   }, [])
@@ -273,62 +298,11 @@ export function StoreProvider({ children }) {
         today: todayKey(),
         getDay,
 
-        async signup(email, name, password) {
-          if (!isSupabaseConfigured) {
-            setState((s) => ({
-              ...s,
-              user: { id: 'u1', email, name, created_at: new Date().toISOString() },
-              profile: s.profile || { name },
-              mode: 'local-anon',
-            }))
-            return { ok: true, hasSession: true }
-          }
-
-          const supabase = requireSupabase()
-          const { data, error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              data: { name },
-            },
-          })
-          if (error) return { ok: false, error: error.message }
-          if (data.user && data.session) {
-            setState((s) => ({
-              ...s,
-              user: toAppUser(data.user, { name }),
-              hydrated: false,
-            }))
-          }
-          return {
-            ok: true,
-            hasSession: Boolean(data.session),
-            needsEmailConfirmation: !data.session,
-          }
-        },
-
-        async login(email, password) {
-          if (!isSupabaseConfigured) {
-            setState((s) => ({
-              ...s,
-              user: s.user || { id: 'u1', email, name: s.profile?.name || 'there', created_at: new Date().toISOString() },
-              mode: 'local-anon',
-            }))
-            return { ok: true, hasProfile: Boolean(stateRef.current.profile?.age) }
-          }
-
-          const supabase = requireSupabase()
-          const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-          if (error) return { ok: false, error: error.message }
-          setState((s) => ({
-            ...s,
-            user: toAppUser(data.user, s.profile),
-            hydrated: false,
+        startDiary() {
+          if (isSupabaseConfigured || state.user) return
+          setState(s => ({ ...s, mode: 'local-diary',
+            user: { id: 'local', name: '', consentVersion: 1, consentAt: new Date().toISOString() },
           }))
-
-          const user = data.user
-          const profileRes = await supabase.from('profiles').select('age').eq('id', user.id).maybeSingle()
-          return { ok: true, hasProfile: Boolean(profileRes.data?.age) }
         },
 
         async logout() {
@@ -477,7 +451,7 @@ export function useToday() {
 function dateOffset(daysAgo) {
   const d = new Date()
   d.setDate(d.getDate() - daysAgo)
-  return d.toISOString().slice(0, 10)
+  return localDateKey(d)
 }
 
 function logsFrom(text) {

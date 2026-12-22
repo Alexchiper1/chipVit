@@ -1,13 +1,13 @@
 {
-  "name": "SimpleVit",
-  "short_name": "SimpleVit",
-  "description": "AI nutrition assistant for nutrient tracking and personalised meal guidance.",
+  "name": "ChipVit",
+  "short_name": "ChipVit",
+  "description": "Personal nutrition companion for nutrient tracking and personalised meal guidance.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f7fbf8",
-  "theme_color": "#34a853",
+  "background_color": "#fff4e5",
+  "theme_color": "#102943",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -22,7 +22,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

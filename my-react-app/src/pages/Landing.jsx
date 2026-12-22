@@ -6,7 +6,7 @@ import Icon from '../components/Icon'
 const FEATURES = [
   { icon: 'chart', title: 'Track nutrients', text: 'Log meals and instantly see what your body gets.' },
   { icon: 'heart', title: 'Respects diet & religion', text: 'Personalised to your preferences and beliefs.' },
-  { icon: 'sparkle', title: 'Smart recommendations', text: 'AI suggests what to eat next, just for you.' },
+  { icon: 'sparkle', title: 'Smart recommendations', text: 'Food ideas shaped by your recorded day.' },
 ]
 
 export default function Landing() {
@@ -17,28 +17,28 @@ export default function Landing() {
       <main className="landing-page fade-in">
         <div className="center gap-6 landing-brand">
           <Logo size={44} />
-          <div className="sub">AI nutrition assistant</div>
+          <div className="sub">Free nutrition tracking</div>
         </div>
 
         <div className="landing-hero">
           <div className="landing-hero-art">
-            <div className="landing-bowl" aria-hidden="true">🥗</div>
+            <img className="landing-logo-art" src="/favicon.svg" alt="" width="120" height="120" />
             <div className="landing-food-row" aria-hidden="true">
-              <span>💧</span>
-              <span>🍊</span>
-              <span>🥑</span>
+              <span className="brand-pillar"><Icon name="drop" size={23} /></span>
+              <span className="brand-pillar"><Icon name="bowl" size={23} /></span>
+              <span className="brand-pillar"><Icon name="target" size={23} /></span>
             </div>
           </div>
           <div className="card landing-score-card">
-            <div className="note">Today's Score</div>
+            <div className="note">Example nutrition score</div>
             <div className="h2">87</div>
             <div className="note">Great choice! 🙂</div>
           </div>
         </div>
 
-        <h1 className="h1 center landing-title">Eat well. Feel better.<br />Every day. 🌱</h1>
+        <h1 className="h1 center landing-title">What should I<br />eat next?</h1>
         <p className="sub center landing-subtitle">
-          Track your food, check nutrients, and get AI-powered recommendations on what to eat next - tailored just for you.
+          Track your food, check nutrients, and get personalised food ideas on what to eat next - tailored just for you.
         </p>
 
         <div className="landing-feature-grid">
@@ -54,14 +54,14 @@ export default function Landing() {
         </div>
 
         <div className="gap-10 landing-actions">
-          <button className="btn btn-primary" onClick={() => nav('/auth?mode=signup')}>
-            Get Started <Icon name="next" size={18} />
+          <button className="btn btn-primary" onClick={() => nav('/auth')}>
+            Open my diary <Icon name="next" size={18} />
           </button>
-          <button className="btn btn-outline" onClick={() => nav('/auth?mode=login')}>Sign In</button>
+          <button className="btn btn-outline" onClick={() => nav('/privacy')}>Privacy and terms</button>
         </div>
 
         <div className="row landing-privacy">
-          <Icon name="lock" size={14} /> Your data is private and secure
+          <Icon name="heart" size={14} /> Free to use &middot; Optional donations
         </div>
       </main>
     </Layout>

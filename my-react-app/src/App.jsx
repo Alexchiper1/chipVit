@@ -9,7 +9,7 @@ import Dashboard from './pages/Dashboard'
 import LogFood from './pages/LogFood'
 import Recommendations from './pages/Recommendations'
 import History from './pages/History'
-import Medical from './pages/Medical'
+import Privacy from './pages/Privacy'
 import Dietary from './pages/Dietary'
 import Nicotine from './pages/Nicotine'
 import Settings from './pages/Settings'
@@ -20,20 +20,32 @@ import Religion from './pages/Religion'
 import Support from './pages/Support'
 import Report from './pages/Report'
 
-const REPORT_UNLOCK_KEY = 'simplevit_dietician_report_unlocked_v1'
 
 // Require a signed-in user with a completed profile for app pages.
 function Protected({ children }) {
   const { state } = useStore()
   const loc = useLocation()
   const from = `${loc.pathname}${loc.search}`
-  if (loc.pathname === '/report' && new URLSearchParams(loc.search).get('paid') === '1') {
-    localStorage.setItem(REPORT_UNLOCK_KEY, '1')
-  }
+
   if (!state.hydrated) return <LoadingScreen />
-  if (!state.user) return <Navigate to="/auth?mode=login" replace state={{ from }} />
+  if (state.authError) return (
+    <Layout nav={false}>
+      <div className="card" role="alert">
+        <h1 className="h2">Account connection unavailable</h1>
+        <p className="sub" style={{ margin: '12px 0' }}>{state.authError}</p>
+        <button className="btn btn-primary" onClick={() => window.location.reload()}>Retry connection</button>
+        <a className="btn btn-outline" style={{ marginTop: 12 }} href="/auth">Back to sign in</a>
+      </div>
+    </Layout>
+  )
+  if (state.user?.consentVersion !== 1) return <Navigate to="/auth?mode=login" replace state={{ from }} />
   if (!state.profile || !state.profile.age) return <Navigate to="/setup" replace state={{ from }} />
   return children
+}
+
+function Setup() {
+  const { state } = useStore()
+  return state.user?.consentVersion === 1 ? <ProfileSetup /> : <Navigate to="/auth" replace />
 }
 
 function AppRoutes() {
@@ -42,15 +54,15 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/auth" element={<Auth />} />
-        <Route path="/setup" element={<ProfileSetup />} />
+        <Route path="/setup" element={<Setup />} />
         <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
         <Route path="/log" element={<Protected><LogFood /></Protected>} />
         <Route path="/recommendations" element={<Protected><Recommendations /></Protected>} />
         <Route path="/history" element={<Protected><History /></Protected>} />
-        <Route path="/medical" element={<Protected><Medical /></Protected>} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/dietary" element={<Protected><Dietary /></Protected>} />
         <Route path="/nicotine" element={<Protected><Nicotine /></Protected>} />
-        <Route path="/settings" element={<Protected><Settings /></Protected>} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Protected><ProfileHub /></Protected>} />
         <Route path="/profile/edit" element={<Protected><EditProfile /></Protected>} />
         <Route path="/allergies" element={<Protected><Allergies /></Protected>} />

@@ -3,7 +3,7 @@ import Icon from './Icon'
 import { LeafDeco } from './ui'
 
 const NAV = [
-  { to: '/dashboard', label: 'Home', icon: 'home' },
+  { to: '/dashboard', label: 'Today', icon: 'home' },
   { to: '/recommendations', label: 'Meals', icon: 'bowl' },
   { to: '/log', label: 'Scan', icon: 'scan', center: true },
   { to: '/history', label: 'History', icon: 'calendar' },
@@ -19,7 +19,7 @@ export function BottomNav() {
         const active = pathname === item.to
         if (item.center) {
           return (
-            <button key={item.to} className="nav-item center" onClick={() => nav(item.to)}>
+            <button key={item.to} className="nav-item center" aria-label="Log food or scan a barcode" onClick={() => nav(item.to)}>
               <span className="nav-center-btn"><Icon name={item.icon} size={26} /></span>
             </button>
           )

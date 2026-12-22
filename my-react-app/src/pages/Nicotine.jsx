@@ -70,7 +70,7 @@ export default function Nicotine() {
           <span className="h3">Foods to prioritise today</span>
         </div>
         <p className="sub" style={{ marginBottom: 14 }}>
-          The more nicotine you log, the more SimpleVit will prioritise vitamin C and antioxidant-rich foods in meal ideas.
+          The more nicotine you log, the more ChipVit will prioritise vitamin C and antioxidant-rich foods in meal ideas.
         </p>
         <div className="grid-2 nicotine-food-grid">
           {SUPPORT_FOODS.map((food) => (
@@ -133,7 +133,7 @@ function supportMessage(intensity) {
   if (intensity === 'moderate') {
     return {
       title: 'Nicotine logged today',
-      text: 'Small reductions matter. SimpleVit will boost vitamin C and antioxidant food suggestions for the rest of the day.',
+      text: 'Small reductions matter. ChipVit will boost vitamin C and antioxidant food suggestions for the rest of the day.',
     }
   }
   if (intensity === 'low') {

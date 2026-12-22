@@ -1,3 +1,4 @@
+import { eraseDiary, exportDiary } from '../utils/diary'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { Disclaimer } from '../components/ui'
@@ -8,7 +9,24 @@ export default function Settings() {
   const nav = useNavigate()
   const store = useStore()
   const s = store.state.settings
-  const isCloudAccount = store.state.mode === 'cloud'
+  function download() {
+    try {
+      const file = new Blob([exportDiary(localStorage, store.state)], { type: 'application/json' })
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = 'ChipVit-diary.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+    } catch { alert('Export failed. Check browser storage permissions.') }
+  }
+
+  function erase() {
+    if (!confirm('Withdraw consent and permanently delete this browser diary, settings and cached products? Earlier accounts and downloaded copies are unaffected.')) return
+    try {
+      eraseDiary(localStorage)
+      window.location.replace('/')
+    } catch { alert('Deletion failed. Clear site data in your browser.') }
+  }
 
   const cycle = (key, options) => {
     const i = options.indexOf(s[key])
@@ -20,7 +38,6 @@ export default function Settings() {
       <div style={{ marginBottom: 18 }}>
         <div className="between">
           <h1 className="h1">Settings</h1>
-          <span style={{ fontSize: 32 }}>💚</span>
         </div>
         <p className="sub" style={{ marginTop: 6 }}>Notifications, theme, units, privacy</p>
       </div>
@@ -47,24 +64,18 @@ export default function Settings() {
           value={s.units} onClick={() => cycle('units', ['Metric', 'Imperial'])} />
         <Row icon="leaf" title="Allergies & Restrictions" desc="Manage allergens and dietary preferences" onClick={() => nav('/dietary')} />
         <Row icon="wind" title="Nicotine Tracker" desc="Cigarettes, vape puffs, snus, and nutrition support" onClick={() => nav('/nicotine')} />
-        <Row icon="heart" title="Support SimpleVit" desc="Donations, reports, and sponsor enquiries" onClick={() => nav('/support')} />
+        <Row icon="heart" title="Support ChipVit" desc="Make an optional donation" onClick={() => nav('/support')} />
       </div>
 
-      <div className="card soft center" style={{ margin: '18px 0 14px' }}>
-        <div className="icon-circle" style={{ margin: '0 auto 8px' }}><Icon name="shieldCheck" size={20} /></div>
-        <div className="h3">Your health, your data</div>
-        <p className="sub" style={{ marginTop: 4 }}>We're committed to keeping your data private and secure.</p>
-      </div>
-
-      <Disclaimer>SimpleVit provides general nutrition guidance only and is not a substitute for professional medical advice, diagnosis, or treatment.</Disclaimer>
-
-      <button className="btn btn-outline" style={{ marginTop: 18 }} onClick={() => { void store.logout().then(() => nav('/')) }}>
-        <Icon name="logout" size={18} /> Log out
-      </button>
-      <button className="note center" style={{ width: '100%', marginTop: 14, color: 'var(--muted)' }}
-        onClick={() => { if (confirm('Reset all local data?')) { store.reset(); nav('/') } }}>
-        {isCloudAccount ? 'Reset local device data' : 'Reset all data'}
-      </button>
+      <section className="card gap-10" style={{ marginTop: 16 }}>
+        <h2 className="h2">Your browser diary</h2>
+        <p>Exports contain sensitive information. Keep your file private.</p>
+        <button className="btn btn-outline" onClick={() => nav('/privacy')}>Privacy and terms</button>
+        <button className="btn btn-primary" onClick={download}>Export diary as JSON</button>
+        <button className="btn btn-outline" onClick={erase}>Withdraw consent and delete diary</button>
+        <button className="btn btn-outline" onClick={() => nav('/')}>Home</button>
+      </section>
+      <Disclaimer>ChipVit provides estimates for general use. Check labels for allergens and consult a professional for medical advice.</Disclaimer>
     </Layout>
   )
 }

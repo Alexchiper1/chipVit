@@ -93,7 +93,7 @@ test('weekly trend analysis finds repeated nutrient gaps', () => {
     '2026-07-03': { logs: [{ nutrients: { vitaminC: 14 }, grams: 100 }] },
   }
 
-  const trends = analyzeWeeklyTrends(days, { age: 30, gender: 'male', weight: 70, height: 170 })
+  const trends = analyzeWeeklyTrends(days, { age: 30, gender: 'male', weight: 70, height: 170 }, new Date(2026, 6, 3, 12))
 
   assert.equal(trends.loggedDays, 3)
   assert.ok(trends.low.some((row) => row.key === 'vitaminC'))

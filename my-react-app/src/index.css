@@ -1,14 +1,14 @@
 :root {
   /* Brand palette */
-  --green-900: #14532d;
-  --green-800: #166534;
-  --green-700: #15803d;
-  --green-600: #22a24a;
-  --green-500: #34a853;
-  --green-400: #5cbf6f;
-  --green-300: #a7d9b1;
-  --green-100: #e4f3e8;
-  --green-50: #f1f9f3;
+  --green-900: #102943;
+  --green-800: #183858;
+  --green-700: #98401e;
+  --green-600: #ad4522;
+  --green-500: #bd5025;
+  --green-400: #e98753;
+  --green-300: #f3b48e;
+  --green-100: #ffe2c9;
+  --green-50: #fff0de;
 
   --amber: #f5a623;
   --amber-soft: #fbe6c2;
@@ -17,26 +17,26 @@
   --blue: #2f9fe0;
   --blue-soft: #d7ecfa;
 
-  --ink: #10231a;
-  --text: #4b5a52;
-  --muted: #8a978f;
-  --line: #ecefec;
-  --card: #ffffff;
-  --bg: #f6f9f6;
-  --surface: #ffffff;
-  --surface-soft: #f2f4f2;
+  --ink: #102943;
+  --text: #415366;
+  --muted: #606875;
+  --line: #ead9c7;
+  --card: #fffcf6;
+  --bg: #fff4e5;
+  --surface: #fffcf6;
+  --surface-soft: #f9e9d8;
   --nav-bg: rgba(255, 255, 255, 0.92);
-  --phone-bg: linear-gradient(180deg, #fbfdfb 0%, #f6f9f6 100%);
-  --hero-bg: radial-gradient(1200px 600px at 50% -10%, #eaf5ec 0%, transparent 60%);
+  --phone-bg: linear-gradient(180deg, #fffaf1 0%, #fff4e5 100%);
+  --hero-bg: radial-gradient(1200px 600px at 50% -10%, #ffdabe 0%, transparent 60%);
 
   --radius-lg: 26px;
   --radius: 20px;
   --radius-sm: 14px;
   --radius-pill: 999px;
 
-  --shadow-sm: 0 2px 10px rgba(20, 60, 40, 0.05);
-  --shadow: 0 10px 30px rgba(20, 70, 45, 0.08);
-  --shadow-lg: 0 18px 44px rgba(20, 70, 45, 0.14);
+  --shadow-sm: 0 2px 10px rgba(39, 35, 77, 0.05);
+  --shadow: 0 10px 30px rgba(39, 35, 77, 0.08);
+  --shadow-lg: 0 18px 44px rgba(39, 35, 77, 0.14);
 
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
@@ -49,22 +49,22 @@
 }
 
 :root[data-theme='dark'] {
-  --green-100: #173524;
-  --green-50: #132a1d;
+  --green-100: #393039;
+  --green-50: #292831;
   --amber-soft: #3f3113;
   --orange-soft: #40271b;
   --blue-soft: #163246;
-  --ink: #f2f7f3;
-  --text: #d3ddd6;
-  --muted: #92a39a;
-  --line: #27362e;
-  --card: #17211b;
-  --bg: #0f1511;
-  --surface: #1a251e;
-  --surface-soft: #202b24;
-  --nav-bg: rgba(18, 26, 21, 0.94);
-  --phone-bg: linear-gradient(180deg, #141d17 0%, #0f1511 100%);
-  --hero-bg: radial-gradient(1200px 600px at 50% -10%, rgba(36, 89, 57, 0.38) 0%, transparent 60%);
+  --ink: #fff7ec;
+  --text: #e4edf6;
+  --muted: #aabed1;
+  --line: #35485b;
+  --card: #142c43;
+  --bg: #091b2c;
+  --surface: #1b344c;
+  --surface-soft: #263c52;
+  --nav-bg: rgba(9, 27, 44, 0.94);
+  --phone-bg: linear-gradient(180deg, #102943 0%, #091b2c 100%);
+  --hero-bg: radial-gradient(1200px 600px at 50% -10%, rgba(194, 87, 30, 0.38) 0%, transparent 60%);
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.22);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.34);
@@ -142,7 +142,7 @@ a {
     min-height: calc(100vh - 48px);
     border-radius: 40px;
     box-shadow: var(--shadow-lg);
-    border: 1px solid #eaeeea;
+    border: 1px solid #ead9c7;
   }
 }
 
@@ -298,7 +298,7 @@ a {
 .profile-support-card {
   width: 100%;
   margin-bottom: 18px;
-  background: linear-gradient(135deg, #edfbf2, #ffffff);
+  background: linear-gradient(135deg, #f2ecff, #ffffff);
   border-color: var(--green-100);
   text-align: left;
 }
@@ -396,7 +396,7 @@ a {
 .btn-primary {
   background: linear-gradient(180deg, var(--green-500) 0%, var(--green-700) 100%);
   color: #fff;
-  box-shadow: 0 10px 22px rgba(34, 140, 60, 0.28);
+  box-shadow: 0 10px 22px rgba(194, 87, 30, 0.28);
 }
 .btn-primary:disabled {
   opacity: 0.55;
@@ -513,7 +513,7 @@ a {
 }
 .input::placeholder,
 .textarea::placeholder {
-  color: #b3bdb6;
+  color: #b5aec5;
 }
 
 /* ---------- Profile editors ---------- */
@@ -616,7 +616,7 @@ a {
   overflow: hidden;
   aspect-ratio: 4 / 3;
   border-radius: 18px;
-  background: #0d1610;
+  background: #091b2c;
 }
 
 .barcode-camera video {
@@ -945,7 +945,7 @@ a {
 .landing-hero-art {
   padding: 26px 10px;
   border-radius: 30px;
-  background: radial-gradient(circle at 50% 45%, #e7f4ea 0%, transparent 70%);
+  background: radial-gradient(circle at 50% 45%, #eee8fc 0%, transparent 70%);
   text-align: center;
 }
 
@@ -1335,7 +1335,7 @@ a {
   color: #fff;
   display: grid;
   place-items: center;
-  box-shadow: 0 10px 22px rgba(34, 140, 60, 0.4);
+  box-shadow: 0 10px 22px rgba(194, 87, 30, 0.4);
   border: 4px solid var(--surface);
 }
 
@@ -1457,7 +1457,7 @@ a {
   border: 1px solid var(--green-100);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
-  color: #5c6b62;
+  color: #655e78;
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -1495,20 +1495,7 @@ a {
   margin-bottom: 18px;
 }
 
-.report-paid-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--green-50);
-  border: 1px solid var(--green-100);
-  color: var(--green-700);
-  font-weight: 800;
-  text-align: center;
-}
+
 
 .report-document {
   background: var(--surface);
@@ -1519,24 +1506,9 @@ a {
   color: var(--ink);
 }
 
-.report-paywall {
-  max-width: 520px;
-  margin: 28px auto 0;
-  padding: 30px;
-  text-align: center;
-}
 
-.report-price {
-  margin: 20px 0;
-  padding: 16px;
-  border-radius: 24px;
-  background: var(--green-50);
-  color: var(--green-800);
-  border: 1px solid var(--green-100);
-  font-size: 34px;
-  line-height: 1;
-  font-weight: 900;
-}
+
+
 
 .report-header {
   display: flex;
@@ -1598,7 +1570,7 @@ a {
   display: grid;
   place-items: center;
   text-align: center;
-  background: linear-gradient(180deg, #eaf8ef, #fff);
+  background: linear-gradient(180deg, #eee8fc, #fff);
   border: 1px solid var(--green-100);
 }
 
@@ -2065,7 +2037,7 @@ a {
   width: 48px;
   height: 28px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--line) 75%, #dfe4df);
+  background: color-mix(in srgb, var(--line) 75%, #e5dfef);
   position: relative;
   transition: background 0.18s ease;
   flex-shrink: 0;
@@ -2096,7 +2068,7 @@ a {
   margin: 0 auto;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle, #e7f4ea 0%, #cfe9d5 100%);
+  background: radial-gradient(circle, #eee8fc 0%, #d8cbf5 100%);
   border: 3px solid var(--green-300);
   animation: breathe 8s ease-in-out infinite;
 }
@@ -2212,3 +2184,28 @@ a {
 .mt-auto {
   margin-top: auto;
 }
+
+/* ChipVit identity. Legacy token names retain compatibility across screens. */
+:root { --brand-mint: #ff975c; --brand-mint-ink: #853511; }
+:root[data-theme='dark'] {
+  --green-900: #fff6ed;
+  --green-800: #ffe1ca;
+  --green-700: #ffb482;
+  --green-600: #ffb482;
+  --green-500: #ff995f;
+  --green-400: #ffc591;
+  --green-300: #95674d;
+}
+.logo { align-items: center; gap: 0.3em; letter-spacing: -0.045em; }
+.logo .brand-mark { width: 1.3em; height: 1.3em; flex: 0 0 auto; }
+.logo .brand-name { display: inline-flex; white-space: nowrap; }
+.logo .s1 { color: var(--ink); margin-right: 0; }
+.logo .s2 { color: var(--green-700); }
+.btn-primary { background: linear-gradient(135deg, #b9461b, #923618); }
+.btn-outline:hover { background: var(--green-50); }
+.landing-brand .sub { letter-spacing: 0.02em; margin-top: 8px; }
+.landing-score-card { border-top: 3px solid var(--brand-mint); }
+.landing-logo-art { width: 120px; height: 120px; margin: 0 auto 22px; filter: drop-shadow(0 16px 22px rgba(39,35,77,.16)); }
+.brand-pillar { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--green-100); color: var(--green-700); }
+@media (max-width: 380px) { .landing-brand .logo { font-size: 32px !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

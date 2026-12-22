@@ -16,10 +16,10 @@ export function mapOpenFoodFactsNutrients(values = {}) {
   }
 
   return {
-    calories: grams('energy-kcal'), protein: grams('proteins'), carbohydrates: grams('carbohydrates'), fat: grams('fat'),
+    calories: grams('energy-kcal') ?? (grams('energy') == null ? null : grams('energy') / 4.184), protein: grams('proteins'), carbohydrates: grams('carbohydrates'), fat: grams('fat'),
     saturatedFat: grams('saturated-fat'), monounsaturatedFat: grams('monounsaturated-fat'),
     polyunsaturatedFat: grams('polyunsaturated-fat'), transFat: grams('trans-fat'),
-    fibre: grams('fiber') ?? grams('fibre'), sugar: grams('sugars'), sodium: milligrams('sodium'),
+    fibre: grams('fiber') ?? grams('fibre'), sugar: grams('sugars'), sodium: milligrams('sodium') ?? (grams('salt') == null ? null : grams('salt') * 400),
     cholesterol: milligrams('cholesterol'), vitaminA: micrograms('vitamin-a'), vitaminB1: milligrams('vitamin-b1'),
     vitaminB2: milligrams('vitamin-b2'), vitaminB3: milligrams('vitamin-pp'), vitaminB5: milligrams('pantothenic-acid'),
     vitaminB6: milligrams('vitamin-b6'), vitaminB7: micrograms('biotin'), vitaminB9: micrograms('folates'),

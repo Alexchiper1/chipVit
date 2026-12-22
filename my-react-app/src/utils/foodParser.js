@@ -123,7 +123,6 @@ function extractQuantity(text) {
 
 function cleanupQuery(query) {
   return query
-    .replace(/\b(cooked|raw|grilled|roasted|boiled|fresh)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }

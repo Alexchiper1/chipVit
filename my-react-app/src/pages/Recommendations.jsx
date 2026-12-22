@@ -29,7 +29,7 @@ export default function Recommendations() {
           <Icon name="sparkle" size={22} style={{ color: 'var(--green-600)' }} />
           <h1 className="h1">What to Eat Next</h1>
         </div>
-        <p className="sub" style={{ marginTop: 6 }}>AI picks foods for the nutrients your body still needs, while respecting your preferences.</p>
+        <p className="sub" style={{ marginTop: 6 }}>Food ideas based on recorded intake and your preferences. Nutrient contributions use the estimated local catalogue; check product labels for allergens.</p>
       </div>
 
       <div className="gap-18">
@@ -50,7 +50,7 @@ export default function Recommendations() {
           <RecCard key={r.name} rec={r} saved={saved.includes(r.name)} onSave={() => setSaved((s) => s.includes(r.name) ? s.filter((x) => x !== r.name) : [...s, r.name])} />
         ))}
         {recs.length === 0 && (
-          <Empty emoji="🛡️" title="No safe matches yet" text="Your allergies or diet rules filtered out every meal idea. Try logging more foods or adjusting preferences if something is wrong." />
+          <Empty emoji="🛡️" title="No matches found" text="Your allergies or diet rules filtered out every meal idea. Try logging more foods or adjusting preferences if something is wrong." />
         )}
       </div>
 
@@ -90,7 +90,7 @@ function RecCard({ rec, saved, onSave }) {
         </div>
       </div>
 
-      <p style={{ color: '#3f5147', fontSize: 13.5, lineHeight: 1.5, marginTop: 12 }}>{rec.reason}</p>
+      <p style={{ color: 'var(--text)', fontSize: 13.5, lineHeight: 1.5, marginTop: 12 }}>{rec.reason}</p>
 
       {rec.warnings?.length > 0 && (
         <div className="disclaimer" style={{ marginTop: 10, background: 'var(--amber-soft)', borderColor: 'transparent', color: '#8a5e12' }}>
@@ -107,8 +107,8 @@ function RecCard({ rec, saved, onSave }) {
         <div className="row" style={{ flex: 1, paddingLeft: 12 }}>
           <Icon name="shieldCheck" size={16} style={{ color: rec.allergenSafe ? 'var(--green-600)' : 'var(--orange)' }} />
           <div>
-            <div className="note" style={{ color: rec.allergenSafe ? 'var(--green-700)' : 'var(--orange)', fontWeight: 700 }}>{rec.allergenSafe ? 'Allergen-safe' : 'Check labels'}</div>
-            <div className="note">{rec.allergenSafe ? 'No conflicts' : rec.conflicts.join(', ')}</div>
+            <div className="note" style={{ color: rec.allergenSafe ? 'var(--green-700)' : 'var(--orange)', fontWeight: 700 }}>{rec.allergenSafe ? 'Check ingredients' : 'Check labels'}</div>
+            <div className="note">{rec.allergenSafe ? 'Verify allergens on the label.' : rec.conflicts.join(', ')}</div>
           </div>
         </div>
       </div>

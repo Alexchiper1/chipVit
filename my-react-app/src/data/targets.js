@@ -94,18 +94,8 @@ export function getTargets(profile = {}) {
   }
   if (age >= 51) Object.assign(t, AGE_TARGETS.olderAdult)
 
-  // Medical condition adjustments (nutrition guidance, not medical advice).
-  const conditions = profile.conditions || []
-  if (conditions.includes('low_iron') || conditions.includes('anaemia')) t.iron += 6
-  if (conditions.includes('vit_d_deficiency')) t.vitaminD = 25
-  if (conditions.includes('high_bp')) t.sodium = 1500
-  if (conditions.includes('diabetes')) t.sugar = 30
-  if (conditions.includes('high_cholesterol')) {
-    t.fat = 55
-    t.saturatedFat = 13
-    t.cholesterol = 200
-  }
-  if (conditions.includes('kidney')) t.potassium = 2500
+  // Self-reported conditions must not silently prescribe different intake targets.
+  // These legacy app goals still need a versioned, sourced reference registry.
 
   return t
 }

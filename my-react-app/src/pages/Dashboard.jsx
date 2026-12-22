@@ -1,3 +1,4 @@
+import { localDateKey } from '../utils/dates.js'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
@@ -32,14 +33,14 @@ export default function Dashboard() {
   const reminder = useMemo(() => buildThreeDayReminder(state.days, profile), [state.days, profile])
 
   useEffect(() => {
-    if (!reminder) return
-    const key = `simplevit_reminder_${reminder.key}_${reminder.range}`
-    if (sessionStorage.getItem(key)) return
+    if (!reminder || !state.settings.notifications || state.settings.reminderFrequency === 'Off') return
+    const key = `chipvit_browser_reminder_${reminder.key}_${reminder.range}`
+    if (localStorage.getItem(key)) return
     setShowReminder(true)
-  }, [reminder])
+  }, [reminder, state.settings.notifications, state.settings.reminderFrequency])
 
   function dismissReminder() {
-    if (reminder) sessionStorage.setItem(`simplevit_reminder_${reminder.key}_${reminder.range}`, '1')
+    if (reminder) localStorage.setItem(`chipvit_browser_reminder_${reminder.key}_${reminder.range}`, '1')
     setShowReminder(false)
   }
 
@@ -74,36 +75,38 @@ export default function Dashboard() {
       <div className="card fade-in" style={{ marginBottom: 18, overflow: 'hidden', position: 'relative' }}>
         <div className="between" style={{ alignItems: 'flex-start' }}>
           <div>
-            <div className="note">Calories consumed today</div>
+            <div className="note">Recorded calories today</div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '4px 0' }}>
-              <span className="h1" style={{ color: 'var(--green-800)' }}>{Math.round(totals.calories).toLocaleString()}</span>
-              <span className="sub">kcal</span>
+              <span className="h1" style={{ color: 'var(--green-800)' }}>{!hasData ? 'No meals yet' : totals.calories == null ? 'Data unavailable' : Math.round(totals.calories).toLocaleString()}</span>
+              {totals.calories != null && <span className="sub">kcal</span>}
             </div>
             <div className="note">Goal: {targets.calories.toLocaleString()} kcal</div>
+            {totals.calories != null && !totals.__complete.calories && <div className="note">Partial total: some foods have no calorie data.</div>}
           </div>
           <div style={{ fontSize: 52 }}>🥗</div>
         </div>
-        <div className="row" style={{ marginTop: 10 }}>
+        {totals.calories != null && <div className="row" style={{ marginTop: 10 }}>
           <div style={{ flex: 1 }}><Bar value={calPct} tone="good" /></div>
           <span className="text-green">{calPct}%</span>
-        </div>
+        </div>}
       </div>
 
       {!hasData && (
         <div className="card soft center" style={{ marginBottom: 18 }}>
           <div style={{ fontSize: 34 }}>🍽️</div>
           <div className="h3" style={{ margin: '6px 0 2px' }}>No meals logged yet</div>
-          <div className="sub" style={{ marginBottom: 12 }}>Log your first meal to see your nutrient breakdown.</div>
+          <div className="sub" style={{ marginBottom: 12 }}>Choose Log food, analyse your meal, then select Add to Today to see your nutrient breakdown. Meals from previous days appear in History.</div>
           <button className="btn btn-primary" onClick={() => nav('/log')}><Icon name="plus" size={18} /> Log food</button>
         </div>
       )}
 
+      <p className="note" style={{ marginBottom: 12 }}>App targets are general goals. Recorded intake cannot diagnose a deficiency or replace personalised professional advice.</p>
       <SectionHead title="Full nutrition panel" action="History" onAction={() => nav('/history')} />
-      <div className="gap-14" style={{ marginBottom: 18 }}>
+      {hasData && <div className="gap-14" style={{ marginBottom: 18 }}>
         {PANEL_SECTIONS.map((section) => (
           <NutrientSection key={section.title} title={section.title} items={section.items} rowMap={rowMap} />
         ))}
-      </div>
+      </div>}
 
       {/* Water + Score row */}
       <div className="grid-2 dashboard-duo-grid" style={{ marginBottom: 18 }}>
@@ -118,54 +121,54 @@ export default function Dashboard() {
           </button>
         </div>
         <div className="card" style={{ textAlign: 'center' }}>
-          <div className="note" style={{ marginBottom: 4 }}>Overall Score</div>
-          <ScoreRing score={score} label={score >= 80 ? 'Great job!' : score >= 60 ? 'Good going' : 'Keep it up'} />
+          <div className="note" style={{ marginBottom: 4 }}>Nutrition app score</div>
+          {hasData ? <><p className="note">Motivational, not medical. Uses complete recorded nutrients only: 40 + 60 × average target coverage, capped at 100. No usable data scores 0.</p><ScoreRing score={score} label={score >= 80 ? 'Great job!' : score >= 60 ? 'Good going' : 'Keep it up'} /></> : <p className="sub">Your score appears after you log food.</p>}
         </div>
       </div>
 
       {/* Low / High */}
-      <div className="grid-2 dashboard-duo-grid" style={{ marginBottom: 18, alignItems: 'start' }}>
+      {hasData && <div className="grid-2 dashboard-duo-grid" style={{ marginBottom: 18, alignItems: 'start' }}>
         <div className="card">
-          <div className="row" style={{ marginBottom: 10, color: 'var(--orange)' }}><Icon name="arrowDown" size={17} /><span className="h3" style={{ color: 'var(--orange)' }}>Nutrients low</span></div>
+          <div className="row" style={{ marginBottom: 10, color: 'var(--orange)' }}><Icon name="arrowDown" size={17} /><span className="h3" style={{ color: 'var(--orange)' }}>Below app targets</span></div>
           <div className="gap-10">
             {low.slice(0, 3).map((r) => <MiniRow key={r.key} row={r} tone="low" />)}
-            {low.length === 0 && <div className="note">Nothing low — nice balance! 🎉</div>}
+            {low.length === 0 && <div className="note">No low-intake signal from complete recorded values.</div>}
           </div>
         </div>
         <div className="card">
-          <div className="row" style={{ marginBottom: 10, color: 'var(--green-600)' }}><Icon name="arrowUp" size={17} /><span className="h3" style={{ color: 'var(--green-600)' }}>Nutrients high</span></div>
+          <div className="row" style={{ marginBottom: 10, color: 'var(--green-600)' }}><Icon name="arrowUp" size={17} /><span className="h3" style={{ color: 'var(--green-600)' }}>Near app targets</span></div>
           <div className="gap-10">
             {high.slice(0, 3).map((r) => <MiniRow key={r.key} row={r} tone="good" />)}
             {high.length === 0 && <div className="note">Log more to see your highs.</div>}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* AI summary */}
       <div className="card soft dashboard-summary-card" style={{ marginBottom: 8 }}>
         <div className="row" style={{ marginBottom: 8 }}>
           <Icon name="sparkle" size={18} style={{ color: 'var(--green-600)' }} />
-          <span className="h3">AI nutrition summary</span>
+          <span className="h3">Recorded nutrition summary</span>
         </div>
-        <p style={{ color: '#3f5147', fontSize: 14.5, lineHeight: 1.55 }}>{summary}</p>
+        <p style={{ color: 'var(--text)', fontSize: 14.5, lineHeight: 1.55 }}>{summary}</p>
         <button className="btn btn-primary btn-sm" style={{ width: '100%', marginTop: 12 }} onClick={() => nav('/recommendations')}>
           See what to eat next <Icon name="next" size={16} />
         </button>
       </div>
 
-      {showReminder && reminder && (
+      {showReminder && reminder && state.settings.notifications && state.settings.reminderFrequency !== 'Off' && (
         <div className="modal-backdrop">
           <div className="modal-card fade-in">
             <div className="between" style={{ alignItems: 'flex-start', marginBottom: 10 }}>
               <div>
                 <div className="note text-orange">3-day nutrition reminder</div>
-                <h2 className="h2">{reminder.label} has been low</h2>
+                <h2 className="h2">{reminder.label}: recorded intake below target</h2>
               </div>
               <button className="icon-btn" onClick={dismissReminder}><Icon name="x" size={18} /></button>
             </div>
             <p className="sub">
-              Over the last 3 days, your logged meals have been {reminder.missing ? 'missing' : 'low in'} {reminder.label}.
-              SimpleVit can suggest foods that help bring it back up.
+              Over the last 3 days, your recorded {reminder.label} intake has been below the app target.
+              ChipVit can suggest food ideas. This does not diagnose a deficiency.
             </p>
             <div className="card soft" style={{ marginTop: 14 }}>
               <div className="row">
@@ -190,7 +193,7 @@ export default function Dashboard() {
 function dayKeyOffset(daysAgo) {
   const d = new Date()
   d.setDate(d.getDate() - daysAgo)
-  return d.toISOString().slice(0, 10)
+  return localDateKey(d)
 }
 
 function buildThreeDayReminder(days, profile) {
@@ -207,7 +210,7 @@ function buildThreeDayReminder(days, profile) {
     .filter((n) => n.group === 'vitamin' || n.group === 'mineral')
     .map((n) => {
       const rows = rowsByDay.map((rows) => rows.find((r) => r.key === n.key))
-      const lowEveryDay = rows.every((r) => r && r.rawPct < 50)
+      const lowEveryDay = rows.every((r) => r && !r.unavailable && !r.partial && r.rawPct < 50)
       if (!lowEveryDay) return null
       const avgPct = rows.reduce((sum, r) => sum + r.rawPct, 0) / rows.length
       const missing = rows.every((r) => !r.value)
@@ -274,8 +277,8 @@ function NutrientPanelCard({ row, nutrient }) {
     : isCap
     ? row.rawPct > 100 ? 'low' : 'good'
     : row.status === 'high' ? 'good' : row.status === 'mid' ? 'mid' : 'low'
-  const toneColor = tone === 'good' ? 'var(--green-600)' : tone === 'mid' ? 'var(--amber)' : 'var(--orange)'
-  const label = row.noTarget ? 'Tracked' : isCap ? 'Limit' : 'Target'
+  const toneColor = row.unavailable || row.partial ? 'var(--text)' : tone === 'good' ? 'var(--green-600)' : tone === 'mid' ? 'var(--amber)' : 'var(--orange)'
+  const label = row.noTarget ? 'Tracked' : isCap ? 'App cap' : 'App target'
   return (
     <div className="nutrient-panel-card">
       <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -283,7 +286,7 @@ function NutrientPanelCard({ row, nutrient }) {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="h3 nutrient-name">{nutrient.label}</div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 3, marginTop: 3 }}>
-            <span style={{ fontWeight: 800, color: toneColor }}>{row.unavailable ? 'not available' : fmt(row.value)}</span>
+            <span style={{ fontWeight: 800, color: toneColor }}>{row.unavailable ? 'Data unavailable' : fmt(row.value)}</span>
             {!row.unavailable && <span className="note">{nutrient.unit}</span>}
           </div>
         </div>
@@ -292,7 +295,7 @@ function NutrientPanelCard({ row, nutrient }) {
         {row.noTarget ? label : `${label}: ${fmt(row.target)}${nutrient.unit}`}
       </div>
       <Bar value={row.unavailable ? 0 : row.pct} tone={tone} thin />
-      <div className="note" style={{ marginTop: 4, color: toneColor, fontWeight: 700 }}>{row.unavailable ? 'USDA did not provide this' : `${row.rawPct}%`}</div>
+      <div className="note" style={{ marginTop: 4, color: toneColor, fontWeight: 700 }}>{row.unavailable ? 'Not supplied by the source' : row.partial ? 'Partial recorded total' : `${row.rawPct}%`}</div>
     </div>
   )
 }

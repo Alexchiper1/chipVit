@@ -20,7 +20,7 @@ export default function EditProfile() {
   const [saving, setSaving] = useState(false)
 
   const update = (patch) => setForm((current) => ({ ...current, ...patch }))
-  const canSave = form.name.trim() && Number(form.age) > 0 && form.gender && Number(form.height) > 0 && Number(form.weight) > 0
+  const canSave = form.name.trim() && Number.isInteger(+form.age) && +form.age >= 18 && +form.age <= 120 && form.gender && Number(form.height) > 0 && Number(form.weight) > 0
 
   async function save() {
     setSaving(true)
@@ -53,7 +53,7 @@ export default function EditProfile() {
           </label>
           <label className="card editor-field">
             <span className="field-label"><Icon name="calendar" size={16} /> Age</span>
-            <input className="input" type="number" min="1" max="120" inputMode="numeric" value={form.age} onChange={(event) => update({ age: event.target.value })} />
+            <input className="input" type="number" min="18" max="120" inputMode="numeric" value={form.age} onChange={(event) => update({ age: event.target.value })} />
           </label>
         </div>
 

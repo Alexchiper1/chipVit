@@ -32,6 +32,7 @@ export default function LogFood() {
   async function analyze() {
     if (!text.trim()) return
     setLoading(true)
+    setLookupError('')
     setItems(null)
     setAdded(false)
     setNextMeal(null)
@@ -41,6 +42,8 @@ export default function LogFood() {
       setItems(shouldApplyQuickPortion
         ? detected.map((item) => buildPortionUpdate(item, { amount: quickAmount, unit: quickUnit }))
         : detected)
+    } catch (error) {
+      setLookupError(error.message || 'Food lookup failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -140,7 +143,7 @@ export default function LogFood() {
       <TopBar center={<Logo size={24} />} onBack={() => nav('/dashboard')} />
       <div className="center" style={{ marginBottom: 18 }}>
         <h1 className="h1">Log Food</h1>
-        <p className="sub" style={{ marginTop: 6 }}>Describe your meal in your own words and let AI do the rest. 🌱</p>
+        <p className="sub" style={{ marginTop: 6 }}>Find your food, check its source, and confirm the amount eaten.</p>
       </div>
 
       <div className="card" style={{ marginBottom: 18 }}>
@@ -166,6 +169,7 @@ export default function LogFood() {
             <Icon name="scan" size={18} /> Scan barcode
           </button>
         </div>
+        <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setManualBarcode(''); setManualProductOpen(true) }}>Enter product label</button>
         <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={analyze} disabled={!text.trim() || loading}>
           {loading ? <><span className="spinner" /> Analyzing…</> : <><Icon name="sparkle" size={18} /> Analyze Food</>}
         </button>
@@ -231,6 +235,7 @@ export default function LogFood() {
 
           {/* Totals */}
           <div className="card soft" style={{ marginTop: 14 }}>
+            <p className="note">Totals include supplied values only. Missing nutrient data is excluded, so some totals may be partial.</p>
             <div className="row">
               <div className="icon-circle sm"><Icon name="chart" size={16} /></div>
               <div style={{ flex: 1 }}>
@@ -239,7 +244,7 @@ export default function LogFood() {
               </div>
             </div>
             <div className="grid-4" style={{ marginTop: 12, textAlign: 'center' }}>
-              <Tot v={Math.round(totals.calories)} l="kcal" />
+              <Tot v={round(totals.calories)} l="kcal" />
               <Tot v={round(totals.protein)} l="Protein" u="g" />
               <Tot v={round(totals.carbohydrates)} l="Carbs" u="g" />
               <Tot v={round(totals.fibre)} l="Fibre" u="g" />
@@ -257,7 +262,7 @@ export default function LogFood() {
           <div className="modal-card fade-in">
             <div className="between" style={{ alignItems: 'flex-start', marginBottom: 10 }}>
               <div>
-                <div className="note text-green">Based on what you still need</div>
+                <div className="note text-green">Food idea based on recorded intake</div>
                 <h2 className="h2">Try this next</h2>
               </div>
               <button className="icon-btn" onClick={() => setNextMeal(null)}><Icon name="x" size={18} /></button>
@@ -344,7 +349,7 @@ function FoodCard({ item, profile, onPortionChange, onSelectAlternative }) {
             </div>
             <button className="row" onClick={() => setOpen(!open)}>
               <div style={{ textAlign: 'right' }}>
-                <div className="h3" style={{ color: 'var(--green-800)' }}>{Math.round(item.nutrients.calories)}</div>
+                <div className="h3" style={{ color: 'var(--green-800)' }}>{item.nutrients.calories == null ? 'Data unavailable' : Math.round(item.nutrients.calories)}</div>
                 <div className="note">kcal</div>
               </div>
               <Icon name={open ? 'chevronDown' : 'chevron'} size={16} />
@@ -356,7 +361,7 @@ function FoodCard({ item, profile, onPortionChange, onSelectAlternative }) {
       <div className="grid-4" style={{ marginTop: 12 }}>
         {macros.map(([l, v, u, c]) => (
           <div key={l} style={{ textAlign: 'center' }}>
-            <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{round(v)}{u}</div>
+            <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{v == null ? 'Data unavailable' : `${round(v)}${u}`}</div>
             <div className="note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
               <span style={{ width: 6, height: 6, borderRadius: 999, background: c }} />{l}
             </div>
@@ -410,7 +415,7 @@ function FoodCard({ item, profile, onPortionChange, onSelectAlternative }) {
         <div className="fade-in" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           <div className="grid-2 gap-6">
             {allMicros(item.nutrients).map((m) => (
-              <div key={m.key} className="between"><span className="note">{m.label}</span><span style={{ fontWeight: 600, fontSize: 13 }}>{round(m.value)}{m.unit}</span></div>
+              <div key={m.key} className="between"><span className="note">{m.label}</span><span style={{ fontWeight: 600, fontSize: 13 }}>{m.value == null ? 'Data unavailable' : `${round(m.value)}${m.unit}`}</span></div>
             ))}
           </div>
         </div>
@@ -458,7 +463,7 @@ function RecipeBuilder({ items, recipeText, loading, onTextChange, onAdd, onRemo
   )
 }
 
-function ManualProductCard({ barcode, onCancel, onSave }) {
+function ManualProductCard({ onCancel, onSave }) {
   const [form, setForm] = useState({
     name: '',
     brand: '',
@@ -497,7 +502,7 @@ function ManualProductCard({ barcode, onCancel, onSave }) {
       <div className="between manual-product-heading">
         <div>
           <div className="h2">Create product manually</div>
-          <p className="sub">Barcode {barcode || 'not provided'} was not found. Add label values once and SimpleVit will reuse them.</p>
+          <p className="sub">Enter values from the label for the serving below. Leave missing nutrients blank.</p>
         </div>
         <button type="button" className="icon-btn" onClick={onCancel}><Icon name="x" size={18} /></button>
       </div>
@@ -514,10 +519,9 @@ function ManualProductCard({ barcode, onCancel, onSave }) {
         <Field label="Fibre (g)" type="number" value={form.fibre} onChange={(value) => update('fibre', value)} />
         <Field label="Sugar (g)" type="number" value={form.sugar} onChange={(value) => update('sugar', value)} />
         <Field label="Sodium (mg)" type="number" value={form.sodium} onChange={(value) => update('sodium', value)} />
-        <Field label="Vitamin C (mg)" type="number" value={form.vitaminC} onChange={(value) => update('vitaminC', value)} />
-        <Field label="Iron (mg)" type="number" value={form.iron} onChange={(value) => update('iron', value)} />
-        <Field label="Calcium (mg)" type="number" value={form.calcium} onChange={(value) => update('calcium', value)} />
-        <Field label="Potassium (mg)" type="number" value={form.potassium} onChange={(value) => update('potassium', value)} />
+        {NUTRIENTS.filter(n => n.group === 'vitamin' || n.group === 'mineral').map(n => (
+          <Field key={n.key} label={`${n.label} (${n.unit})`} type="number" value={form[n.key] ?? ''} onChange={value => update(n.key, value)} />
+        ))}
       </div>
       <button className="btn btn-primary" style={{ marginTop: 14 }}><Icon name="check" size={18} /> Save product</button>
     </form>
@@ -618,6 +622,7 @@ function BarcodeScanner({ onDetected, onClose }) {
             handleDetected(result.getText())
           },
         )
+        if (stopped) controls?.stop()
       } catch {
         setCameraError('Camera access was unavailable. Enter the barcode below instead.')
       }
@@ -657,7 +662,7 @@ function BarcodeScanner({ onDetected, onClose }) {
             <button className="btn btn-primary btn-sm barcode-lookup-btn" disabled={manualCode.length < 8}>Find</button>
           </div>
         </form>
-        <p className="note barcode-source-note">Product data is supplied by Open Food Facts and may be incomplete for some barcodes.</p>
+        <p className="note barcode-source-note">Product data from <a href="https://world.openfoodfacts.org/">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>) may be incomplete.</p>
       </div>
     </div>
   )
@@ -666,7 +671,7 @@ function BarcodeScanner({ onDetected, onClose }) {
 function Tot({ v, l, u }) {
   return (
     <div>
-      <div className="h3" style={{ color: 'var(--green-800)' }}>{v}{u || ''}</div>
+      <div className="h3" style={{ color: 'var(--green-800)' }}>{v}{v === 'Data unavailable' ? '' : u || ''}</div>
       <div className="note">{l}</div>
     </div>
   )
@@ -686,10 +691,10 @@ function topMicros(item) {
   return [...byPriority, ...remaining].slice(0, 6)
 }
 function allMicros(nutrients) {
-  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral' || n.group === 'fattyAcid') && nutrients[n.key] > 0)
+  return NUTRIENTS.filter((n) => (n.group === 'vitamin' || n.group === 'mineral' || n.group === 'fattyAcid'))
     .map((n) => ({ ...n, value: nutrients[n.key] }))
 }
-function round(v) { return Math.round(v * 10) / 10 }
+function round(v) { return v == null ? 'Data unavailable' : Math.round(v * 100) / 100 }
 
 function priorityKeys(item) {
   const name = item.name.toLowerCase()

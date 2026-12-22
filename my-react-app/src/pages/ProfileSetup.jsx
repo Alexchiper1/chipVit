@@ -4,9 +4,9 @@ import Layout, { TopBar } from '../components/Layout'
 import { Option } from '../components/ui'
 import Icon from '../components/Icon'
 import { useStore } from '../lib/store'
-import { GENDERS, DIETS, ALLERGIES, CONDITIONS, toggle } from '../data/options'
+import { GENDERS, DIETS, ALLERGIES, toggle } from '../data/options'
 
-const STEPS = ['Profile', 'Preferences', 'Medical', 'Finish']
+const STEPS = ['Profile', 'Preferences', 'Finish']
 
 export default function ProfileSetup() {
   const nav = useNavigate()
@@ -34,11 +34,11 @@ export default function ProfileSetup() {
     nav(redirectTo, { replace: true })
   }
 
-  const canNext = step !== 0 || (p.name.trim() && p.age && p.gender)
+  const canNext = step !== 0 || (p.name.trim() && Number.isInteger(+p.age) && +p.age >= 18 && +p.age <= 120 && p.gender)
 
   return (
     <Layout nav={false} deco>
-      <TopBar onBack={() => (step === 0 ? nav('/auth') : setStep(step - 1))} />
+      <TopBar onBack={() => (step === 0 ? nav('/') : setStep(step - 1))} />
 
       {/* Stepper */}
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 22 }}>
@@ -64,14 +64,13 @@ export default function ProfileSetup() {
 
       {step === 0 && <StepProfile p={p} set={set} />}
       {step === 1 && <StepPrefs p={p} set={set} />}
-      {step === 2 && <StepMedical p={p} set={set} />}
-      {step === 3 && <StepFinish p={p} />}
+      {step === 2 && <StepFinish p={p} />}
 
       <button className="btn btn-primary" style={{ marginTop: 24 }} onClick={() => { void next() }} disabled={!canNext || saving}>
-        {saving ? <span className="spinner" /> : <>{step === STEPS.length - 1 ? 'Start using SimpleVit' : 'Save & Continue'} <Icon name="next" size={18} /></>}
+        {saving ? <span className="spinner" /> : <>{step === STEPS.length - 1 ? 'Start using ChipVit' : 'Save & Continue'} <Icon name="next" size={18} /></>}
       </button>
       <div className="row" style={{ justifyContent: 'center', marginTop: 14, color: 'var(--muted)', fontSize: 12.5 }}>
-        <Icon name="shieldCheck" size={14} /> Your data is private and secure
+        <Icon name="shieldCheck" size={14} /> Stored in this browser. Use a private device.
       </div>
     </Layout>
   )
@@ -85,12 +84,12 @@ function StepProfile({ p, set }) {
 
       <div className="grid-2" style={{ marginBottom: 12 }}>
         <div className="card">
-          <label className="field-label"><Icon name="user" size={16} /> Full Name</label>
+          <label className="field-label"><Icon name="user" size={16} /> Nickname</label>
           <input className="input" placeholder="Your name" value={p.name} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div className="card">
           <label className="field-label"><Icon name="calendar" size={16} /> Age</label>
-          <input className="input" type="number" placeholder="Age" value={p.age} onChange={(e) => set({ age: e.target.value })} />
+          <input className="input" type="number" min="18" max="120" placeholder="Age (18+)" value={p.age} onChange={(e) => set({ age: e.target.value })} />
         </div>
       </div>
 
@@ -124,7 +123,7 @@ function StepProfile({ p, set }) {
 
       <div className="disclaimer">
         <Icon name="leaf" size={18} style={{ flexShrink: 0, color: 'var(--green-600)' }} />
-        SimpleVit focuses on nutrient coverage: vitamins, minerals, macros, hydration, and dietary safety.
+        ChipVit focuses on nutrient coverage: vitamins, minerals, macros, hydration, and food preferences.
       </div>
     </div>
   )
@@ -159,33 +158,12 @@ function StepPrefs({ p, set }) {
         <div className="card fade-in custom-exclusion-card">
           <label className="field-label"><Icon name="medical" size={16} /> Other allergies or intolerances</label>
           <input className="input" placeholder="For example: lettuce, sesame, strawberries" value={p.custom_allergies || ''} onChange={(e) => set({ custom_allergies: e.target.value })} />
-          <p className="note">SimpleVit will exclude recommendations containing these ingredients.</p>
+          <p className="note">ChipVit will exclude recommendations containing these ingredients.</p>
         </div>
       )}
       <div className="disclaimer" style={{ marginTop: 16 }}>
         <Icon name="shield" size={18} style={{ flexShrink: 0, color: 'var(--green-600)' }} />
         Your preferences help us tailor meal ideas and make sure they align with your needs.
-      </div>
-    </div>
-  )
-}
-
-function StepMedical({ p, set }) {
-  return (
-    <div className="fade-in">
-      <h1 className="h1 center">Medical Conditions</h1>
-      <p className="sub center" style={{ margin: '8px 0 18px' }}>Optional. This helps us give safer, smarter recommendations.</p>
-      <div className="grid-2 gap-10 setup-medical-grid" style={{ display: 'grid' }}>
-        {CONDITIONS.map((c) => (
-          <Option key={c.key} selected={p.conditions.includes(c.key)} onClick={() => set({ conditions: toggle(p.conditions, c.key) })} icon={c.emoji} title={c.label} multi />
-        ))}
-      </div>
-      <div className="card" style={{ marginTop: 14 }}>
-        <label className="field-label"><Icon name="medical" size={16} /> Add any other condition (optional)</label>
-        <input className="input" placeholder="Type your condition…" value={p.custom_condition} onChange={(e) => set({ custom_condition: e.target.value })} />
-      </div>
-      <div className="disclaimer" style={{ marginTop: 14 }}>
-        This is general nutrition guidance, not medical advice. All information is private and secure.
       </div>
     </div>
   )
@@ -199,7 +177,6 @@ function StepFinish({ p }) {
   const summary = [
     ['Diet', dietLabels.length ? dietLabels.join(', ') : 'No restriction'],
     ['Allergies', allergyLabels.length ? allergyLabels.join(', ') : 'None'],
-    ['Conditions', p.conditions.length ? p.conditions.map((c) => CONDITIONS.find((x) => x.key === c)?.label).join(', ') : (p.custom_condition || 'None')],
   ]
   return (
     <div className="fade-in center">

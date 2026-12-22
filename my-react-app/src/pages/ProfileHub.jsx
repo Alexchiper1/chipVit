@@ -10,9 +10,8 @@ const LINKS = [
   { to: '/dietary', icon: 'leaf', title: 'Dietary Preferences', desc: 'Diet and food preferences' },
   { to: '/religion', icon: 'shield', title: 'Religion & Culture', desc: 'Religious and cultural food rules' },
   { to: '/allergies', icon: 'medical', title: 'Allergies & Intolerances', desc: 'Foods and ingredients to avoid' },
-  { to: '/medical', icon: 'medical', title: 'Medical Conditions', desc: 'For safer recommendations' },
   { to: '/nicotine', icon: 'wind', title: 'Nicotine Tracker', desc: 'Cigarettes, vape puffs, snus, and nutrition support' },
-  { to: '/support', icon: 'heart', title: 'Support SimpleVit', desc: 'Donations, reports, and sponsor enquiries' },
+  { to: '/report', icon: 'book', title: 'Nutrition report', desc: 'View or save a free PDF' },
   { to: '/settings', icon: 'gear', title: 'Settings', desc: 'Notifications, units, privacy' },
 ]
 
@@ -61,8 +60,8 @@ export default function ProfileHub() {
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="icon-circle"><Icon name="heart" size={20} style={{ fill: 'var(--green-500)' }} /></div>
           <div style={{ flex: 1, textAlign: 'left' }}>
-            <div className="h2">Support SimpleVit</div>
-            <div className="sub" style={{ marginTop: 4 }}>Donations, sponsor info, and the paid dietician PDF report.</div>
+            <div className="h2">Support ChipVit</div>
+            <div className="sub" style={{ marginTop: 4 }}>Make an optional donation. All features are free.</div>
           </div>
           <Icon name="chevron" size={18} style={{ color: 'var(--green-700)', flexShrink: 0 }} />
         </div>
@@ -85,9 +84,9 @@ export default function ProfileHub() {
       <button
         className="btn btn-outline"
         style={{ marginTop: 18 }}
-        onClick={() => { void store.logout().then(() => nav('/')) }}
+        onClick={() => { nav('/settings') }}
       >
-        <Icon name="logout" size={18} /> Log out
+        <Icon name="logout" size={18} /> Privacy and data
       </button>
     </Layout>
   )

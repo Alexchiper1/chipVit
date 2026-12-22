@@ -2,8 +2,9 @@ import { ALIAS_INDEX } from '../data/foods.js'
 import { FALLBACK_FOODS } from '../data/foodDatabase.js'
 import { NUTRIENTS, NUTRIENT_MAP, emptyTotals } from '../data/nutrients.js'
 import { getTargets, rawPct, CAP_NUTRIENTS } from '../data/targets.js'
-import { mergeNutrients, scaleNutrients } from '../utils/nutrientMapper.js'
+import { normalizeNutrients, scaleNutrients } from '../utils/nutrientMapper.js'
 import { findCustomExclusionConflicts, findPresetConflicts } from '../utils/exclusions.js'
+import { dateKeyOffset, localDateKey } from '../utils/dates.js'
 export { parseExclusionText } from '../utils/exclusions.js'
 
 /* ============================================================
@@ -74,12 +75,7 @@ export function scaleFood(food, qty, unit) {
     grams = qty * unitGrams
   }
 
-  const factor = grams / 100
-  const nutrients = {}
-  for (const n of NUTRIENTS) {
-    nutrients[n.key] = Math.round(((food.per100[n.key] || 0) * factor) * 10) / 10
-  }
-  enrichDerivedNutrients(nutrients, food, factor)
+  const nutrients = scaleNutrients(normalizeNutrients(food.per100), grams)
 
   const portionLabel = formatPortion(qty, unit, grams)
 
@@ -94,53 +90,9 @@ export function scaleFood(food, qty, unit) {
     grams: Math.round(grams),
     portion: portionLabel,
     nutrients,
+    source: 'local-fallback',
+    sourceLabel: 'Estimated values from the legacy local catalogue.',
   }
-}
-
-function enrichDerivedNutrients(nutrients, food, factor) {
-  const explicit = food.per100 || {}
-  const setIfMissing = (key, per100Value) => {
-    if (explicit[key] != null || nutrients[key] > 0) return
-    nutrients[key] = Math.round((per100Value * factor) * 10) / 10
-  }
-  const setScaledIfMissing = (key, value) => {
-    if (explicit[key] != null || nutrients[key] > 0) return
-    nutrients[key] = Math.round(value * 10) / 10
-  }
-
-  setIfMissing('netCarbs', Math.max(0, (explicit.carbs || 0) - (explicit.fibre || 0)))
-
-  const fat = explicit.fat || 0
-  if (fat > 0) {
-    const tags = food.tags || []
-    const isFish = tags.includes('fish')
-    const isNuts = tags.includes('nuts') || food.id === 'pumpkin_seeds'
-    const isAvocado = food.id === 'avocado'
-    setIfMissing('saturatedFat', fat * (tags.includes('dairy') ? 0.6 : tags.includes('meat') ? 0.35 : 0.18))
-    setIfMissing('monoFat', fat * (isAvocado ? 0.65 : isNuts ? 0.45 : 0.35))
-    setIfMissing('polyFat', fat * (isNuts ? 0.35 : isFish ? 0.28 : 0.22))
-    setIfMissing('transFat', 0)
-    setIfMissing('omega3', fat * (isFish ? 0.18 : food.id === 'spinach' ? 0.02 : 0))
-    setIfMissing('omega6', fat * (isNuts || food.id === 'pumpkin_seeds' ? 0.25 : 0.05))
-  }
-
-  const tags = food.tags || []
-  if (tags.includes('egg')) setIfMissing('cholesterol', 372)
-  else if (tags.includes('meat') || tags.includes('fish')) setIfMissing('cholesterol', 70)
-  else if (tags.includes('dairy')) setIfMissing('cholesterol', 18)
-
-  setIfMissing('addedSugar', 0)
-  setIfMissing('vitD1', 0)
-  setIfMissing('vitD2', 0)
-  setIfMissing('vitD3', explicit.vitD || 0)
-  setScaledIfMissing('vitF', (nutrients.omega3 || 0) + (nutrients.omega6 || 0))
-  setIfMissing('vitG', explicit.vitB2 || 0)
-  setIfMissing('vitK1', explicit.vitK || 0)
-  setIfMissing('vitK2', tags.includes('dairy') ? 8 : 0)
-  setIfMissing('choline', tags.includes('egg') ? 294 : tags.includes('meat') || tags.includes('fish') ? 75 : 15)
-  setIfMissing('phosphorus', (explicit.protein || 0) * 12)
-  setIfMissing('chloride', (explicit.sodium || 0) * 1.5)
-  setIfMissing('alcohol', 0)
 }
 
 function formatPortion(qty, unit, grams) {
@@ -173,48 +125,26 @@ export function parseMeal(input) {
    TOTALS + ANALYSIS
    ============================================================ */
 
-export function sumNutrients(logItems) {
+export function sumNutrients(logItems = []) {
   const totals = emptyTotals()
-  const available = {}
-  for (const n of NUTRIENTS) available[n.key] = logItems.length === 0
+  const coverage = Object.fromEntries(NUTRIENTS.map(n => [n.key, 0]))
   for (const item of logItems) {
-    const resolvedNutrients = resolveLoggedNutrients(item)
-    for (const n of NUTRIENTS) {
-      const value = resolvedNutrients?.[n.key]
-      totals[n.key] += value || 0
-      available[n.key] = true
+    const nutrients = normalizeNutrients(item?.nutrients || {})
+    for (const { key } of NUTRIENTS) {
+      const value = nutrients[key]
+      if (value == null || item.availableNutrients?.[key] === false) continue
+      totals[key] += value
+      coverage[key] += 1
     }
   }
-  for (const k in totals) totals[k] = Math.round(totals[k] * 10) / 10
-  totals.__available = available
-  return totals
-}
-
-function resolveLoggedNutrients(item) {
-  if (!item?.nutrients) return emptyTotals()
-  const fallbackFood = getFallbackFood(item.foodId) || matchFallbackFood(item)
-  if (!fallbackFood) return fillMissingNutrients(item.nutrients)
-  const grams = Number(item.grams) || fallbackFood.defaultGrams || 100
-  const fallbackNutrients = scaleNutrients(fallbackFood.nutrientsPer100g, grams)
-  return fillMissingNutrients(mergeNutrients(item.nutrients, fallbackNutrients))
-}
-
-function matchFallbackFood(item) {
-  const name = String(item?.name || '').toLowerCase()
-  return FALLBACK_FOODS.find((food) =>
-    food.name.toLowerCase() === name ||
-    food.aliases?.includes(name) ||
-    food.aliases?.some((alias) => name.includes(alias) || alias.includes(name)),
-  )
-}
-
-function fillMissingNutrients(nutrients = {}) {
-  const complete = emptyTotals()
-  for (const nutrient of NUTRIENTS) {
-    const value = nutrients[nutrient.key]
-    complete[nutrient.key] = value == null ? 0 : value
+  const available = {}
+  const complete = {}
+  for (const { key } of NUTRIENTS) {
+    available[key] = coverage[key] > 0
+    complete[key] = logItems.length > 0 && coverage[key] === logItems.length
+    if (!available[key]) totals[key] = null
   }
-  return complete
+  return { ...totals, __available: available, __complete: complete, __coverage: coverage, __items: logItems.length }
 }
 
 // Returns { low: [...], high: [...], onTrack: [...] } keyed nutrient analysis.
@@ -222,7 +152,8 @@ export function analyzeDay(totals, profile) {
   const targets = getTargets(profile)
   const rows = NUTRIENTS.filter((n) => n.key !== 'calories').map((n) => {
     const value = totals[n.key] || 0
-    const unavailable = totals.__available && !totals.__available[n.key]
+    const unavailable = totals[n.key] == null || (totals.__available && !totals.__available[n.key])
+    const partial = !unavailable && totals.__complete?.[n.key] === false
     const target = targets[n.key]
     const isCap = CAP_NUTRIENTS.includes(n.key)
     const noTarget = !target && !isCap
@@ -233,11 +164,11 @@ export function analyzeDay(totals, profile) {
     else if (p >= 85) status = 'high'
     else if (p >= 50) status = 'mid'
     else status = 'low'
-    return { ...n, value: unavailable ? null : value, target, pct: Math.min(100, p), rawPct: p, status, isCap, noTarget, unavailable }
+    return { ...n, value: unavailable ? null : value, target, pct: Math.min(100, p), rawPct: p, status, isCap, noTarget, unavailable, partial }
   })
 
-  const low = rows.filter((r) => !r.unavailable && !r.isCap && !r.noTarget && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
-  const high = rows.filter((r) => !r.unavailable && !r.isCap && !r.noTarget && r.rawPct >= 85)
+  const low = rows.filter((r) => !r.unavailable && !r.partial && !r.isCap && !r.noTarget && r.rawPct < 50).sort((a, b) => a.rawPct - b.rawPct)
+  const high = rows.filter((r) => !r.unavailable && !r.partial && !r.isCap && !r.noTarget && r.rawPct >= 85)
   const over = rows.filter((r) => !r.unavailable && r.isCap && r.rawPct > 100)
   return { rows, low, high, over, targets }
 }
@@ -245,16 +176,18 @@ export function analyzeDay(totals, profile) {
 // Overall daily "score" 0-100 based on coverage + balance.
 export function dayScore(totals, profile) {
   const { rows } = analyzeDay(totals, profile)
-  const tracked = rows.filter((r) => !r.unavailable && !r.isCap && !r.noTarget)
+  const tracked = rows.filter((r) => !r.unavailable && !r.partial && !r.isCap && !r.noTarget)
   if (tracked.length === 0) return 0
   const avg = tracked.reduce((s, r) => s + Math.min(100, r.rawPct), 0) / tracked.length
   // gentle curve so a partial day still feels rewarding
   return Math.max(0, Math.min(100, Math.round(40 + avg * 0.6)))
 }
 
-export function analyzeWeeklyTrends(days = {}, profile = {}) {
+export function analyzeWeeklyTrends(days = {}, profile = {}, now = new Date()) {
+  const start = dateKeyOffset(-6, now)
+  const end = localDateKey(now)
   const entries = Object.entries(days)
-    .filter(([, day]) => Array.isArray(day.logs) && day.logs.length > 0)
+    .filter(([date, day]) => date >= start && date <= end && Array.isArray(day.logs) && day.logs.length > 0)
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-7)
 
@@ -266,7 +199,7 @@ export function analyzeWeeklyTrends(days = {}, profile = {}) {
     const totals = sumNutrients(day.logs)
     const analysis = analyzeDay(totals, profile)
     for (const row of analysis.rows) {
-      if (row.unavailable || row.isCap || row.noTarget || !row.target) continue
+      if (row.unavailable || row.partial || row.isCap || row.noTarget || !row.target) continue
       const current = buckets.get(row.key) || { ...row, totalPct: 0, lowDays: 0, days: 0 }
       current.totalPct += row.rawPct
       current.lowDays += row.rawPct < 70 ? 1 : 0
@@ -299,28 +232,43 @@ export function analyzeWeeklyTrends(days = {}, profile = {}) {
 
 export function buildSummary(totals, profile) {
   const { low, high } = analyzeDay(totals, profile)
-  if (Object.values(totals).every((v) => v === 0)) {
-    return 'Log your first meal and I’ll break down exactly what your body is getting — and what it still needs today.'
+  if (!totals.__items) {
+    return 'Log your first meal to see recorded nutrient intake. Missing nutrition data stays unavailable.'
   }
   const lowNames = low.slice(0, 3).map((r) => r.label)
   const highNames = high.slice(0, 2).map((r) => r.label)
 
   let s = ''
   if (lowNames.length) {
-    s += `You're low on ${listJoin(lowNames)} today. `
+    s += `Your recorded intake of ${listJoin(lowNames)} is below today's app targets. `
   } else {
-    s += `Great balance so far — most nutrients are on track. `
+    s += `No low-intake signal from complete recorded values so far. `
   }
   if (highNames.length) {
-    s += `You've already had plenty of ${listJoin(highNames)}. `
+    s += `Your recorded intake is at least 85% of the app targets for ${listJoin(highNames)}. `
   }
   if (lowNames.length) {
     const suggestFruit = low.some((r) => ['vitaminC', 'vitaminA', 'fibre', 'vitaminB9'].includes(r.key))
     s += suggestFruit
-      ? `Your next meal can be lighter and include fruit or vegetables to fill the gaps.`
+      ? `Fruit or vegetables could help round out your next meal.`
       : `Aim your next meal at those nutrients to round out the day.`
   }
+  if (NUTRIENTS.some(n => !totals.__complete?.[n.key])) s += ' Some nutrient data is unavailable; this is not a deficiency assessment.'
   return s.trim()
+}
+
+// Average only days with complete recorded values for each nutrient.
+export function averageRecordedNutrients(days = []) {
+  const daily = days.map(day => sumNutrients(day.logs || []))
+  const result = { __available: {}, __complete: {}, __coverage: {}, __items: daily.reduce((sum, day) => sum + day.__items, 0) }
+  for (const { key } of NUTRIENTS) {
+    const values = daily.filter(day => day.__complete[key]).map(day => day[key])
+    result[key] = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
+    result.__available[key] = values.length > 0
+    result.__complete[key] = daily.length > 0 && values.length === daily.length
+    result.__coverage[key] = values.length
+  }
+  return result
 }
 
 function listJoin(arr) {
@@ -472,7 +420,7 @@ export function recommend(totals, profile, limit = 4, day = {}, context = {}) {
   }
   if (nicotineLoad > 0) {
     const vitC = rows.find((r) => r.key === 'vitaminC')
-    if (vitC) {
+    if (vitC && !vitC.unavailable && !vitC.partial) {
       const target = vitC.target + 35
       const pct = rawPct(totals.vitaminC || 0, target)
       if (pct < 85 && !scoringLow.some((r) => r.key === 'vitaminC')) {
@@ -579,7 +527,7 @@ function buildFoodCandidates(scoringLow) {
         emoji: emojiForTags(food.tags || []),
         foods: [food.id],
         boosts: finalBoosts,
-        reason: `${food.name} is a strong match for ${listJoin(labels.slice(0, 3))}, based on what you are currently missing today.`,
+        reason: `${food.name} is a strong match for ${listJoin(labels.slice(0, 3))}, based on today's recorded intake below app targets.`,
       }
     })
     .filter(Boolean)

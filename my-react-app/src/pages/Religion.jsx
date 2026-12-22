@@ -34,7 +34,7 @@ export default function Religion() {
         <TopBar center={<Logo size={24} />} onBack={() => nav('/profile')} />
         <div className="center editor-title">
           <h1 className="h1">Religion & Culture</h1>
-          <p className="sub">Choose only the food rules you want SimpleVit to follow. We never make assumptions.</p>
+          <p className="sub">Choose only the food rules you want ChipVit to follow. We never make assumptions.</p>
         </div>
         <div className="editor-option-grid">
           {[...RELIGIOUS_OPTIONS, CUSTOM_RELIGION].map((option) => (
