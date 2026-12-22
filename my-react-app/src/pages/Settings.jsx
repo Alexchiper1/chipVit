@@ -69,6 +69,7 @@ export default function Settings() {
 
       <section className="card gap-10" style={{ marginTop: 16 }}>
         <h2 className="h2">Your browser diary</h2>
+        <p>Anyone using this browser profile can open this diary. Deletion affects this device only.</p>
         <p>Exports contain sensitive information. Keep your file private.</p>
         <button className="btn btn-outline" onClick={() => nav('/privacy')}>Privacy and terms</button>
         <button className="btn btn-primary" onClick={download}>Export diary as JSON</button>

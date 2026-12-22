@@ -1,3 +1,4 @@
+import { validDonationLink } from '../utils/validation'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
@@ -8,10 +9,7 @@ const links = {
   5: import.meta.env.VITE_DONATION_5_URL,
   10: import.meta.env.VITE_DONATION_10_URL,
 }
-const amounts = Object.keys(links).filter(key => {
-  const url = links[key]
-  return /^https:\/\//.test(url) && (import.meta.env.DEV || !url.includes('/test_'))
-})
+const amounts = Object.keys(links).filter(key => validDonationLink(links[key], import.meta.env.DEV))
 
 export default function Support() {
   const nav = useNavigate()

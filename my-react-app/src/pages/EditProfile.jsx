@@ -1,3 +1,4 @@
+import { validMeasurements } from '../utils/validation'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
@@ -20,7 +21,7 @@ export default function EditProfile() {
   const [saving, setSaving] = useState(false)
 
   const update = (patch) => setForm((current) => ({ ...current, ...patch }))
-  const canSave = form.name.trim() && Number.isInteger(+form.age) && +form.age >= 18 && +form.age <= 120 && form.gender && Number(form.height) > 0 && Number(form.weight) > 0
+  const canSave = form.name.trim() && validMeasurements(form) && form.gender
 
   async function save() {
     setSaving(true)

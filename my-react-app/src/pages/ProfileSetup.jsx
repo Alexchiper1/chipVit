@@ -1,3 +1,4 @@
+import { validMeasurements } from '../utils/validation'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Layout, { TopBar } from '../components/Layout'
@@ -30,11 +31,11 @@ export default function ProfileSetup() {
   }
   async function finish() {
     setSaving(true)
-    await store.saveProfile({ ...p, age: Number(p.age) || 28 })
+    await store.saveProfile({ ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight) })
     nav(redirectTo, { replace: true })
   }
 
-  const canNext = step !== 0 || (p.name.trim() && Number.isInteger(+p.age) && +p.age >= 18 && +p.age <= 120 && p.gender)
+  const canNext = step !== 0 || (p.name.trim() && validMeasurements(p) && p.gender)
 
   return (
     <Layout nav={false} deco>
@@ -63,6 +64,7 @@ export default function ProfileSetup() {
       </div>
 
       {step === 0 && <StepProfile p={p} set={set} />}
+      {step === 0 && !canNext && <p className="note">Enter a nickname, age 18 to 120, gender, and positive height and weight.</p>}
       {step === 1 && <StepPrefs p={p} set={set} />}
       {step === 2 && <StepFinish p={p} />}
 
@@ -85,7 +87,7 @@ function StepProfile({ p, set }) {
       <div className="grid-2" style={{ marginBottom: 12 }}>
         <div className="card">
           <label className="field-label"><Icon name="user" size={16} /> Nickname</label>
-          <input className="input" placeholder="Your name" value={p.name} onChange={(e) => set({ name: e.target.value })} />
+          <input className="input" placeholder="Your nickname" value={p.name} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div className="card">
           <label className="field-label"><Icon name="calendar" size={16} /> Age</label>
